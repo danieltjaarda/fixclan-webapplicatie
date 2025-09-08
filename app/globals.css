@@ -112,3 +112,185 @@ body {
 .animate-scaleOut {
   animation: scaleOut 0.2s ease-in;
 }
+
+/* Backdrop Blur Fix */
+.modal-backdrop {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* Agenda Day Navigation Animations */
+@keyframes slideInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes slideInFromLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideInFromRight {
+  from {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideOutToLeft {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes slideOutToRight {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+
+@keyframes slideInFromCenter {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-slideInUp {
+  animation: slideInUp 300ms ease-out forwards;
+}
+
+.animate-slideInFromLeft {
+  animation: slideInFromLeft 400ms ease-out forwards;
+}
+
+.animate-slideInFromRight {
+  animation: slideInFromRight 400ms ease-out forwards;
+}
+
+.animate-slideOutToLeft {
+  animation: slideOutToLeft 300ms ease-in forwards;
+}
+
+.animate-slideOutToRight {
+  animation: slideOutToRight 300ms ease-in forwards;
+}
+
+.animate-slideInFromCenter {
+  animation: slideInFromCenter 400ms ease-out forwards;
+}
+
+/* Fixclan Loading Animation */
+@keyframes fixclanSpin {
+  0% {
+    transform: translateX(0) rotate(0deg);
+    opacity: 1;
+  }
+  25% {
+    transform: translateX(-6px) rotate(-180deg);
+    opacity: 0.7;
+  }
+  50% {
+    transform: translateX(-12px) rotate(-360deg);
+    opacity: 0.5;
+  }
+  75% {
+    transform: translateX(-6px) rotate(-540deg);
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateX(0) rotate(-720deg);
+    opacity: 1;
+  }
+}
+
+/* Custom Blur Background */
+.modal-backdrop {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.modal-backdrop-fallback {
+  background: rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+@supports not (backdrop-filter: blur(8px)) {
+  .modal-backdrop-fallback {
+    background: rgba(0, 0, 0, 0.5);
+  }
+}
+
+/* Glassmorphism backup - werkt altijd */
+.glass-backdrop {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.05));
+  backdrop-filter: blur(10px) saturate(180%);
+  -webkit-backdrop-filter: blur(10px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.125);
+}
+
+.glass-backdrop-simple {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+/* Simpele backup als blur niet werkt */
+.frosted-overlay {
+  background: rgba(248, 250, 252, 0.8);
+  box-shadow: inset 0 0 20px rgba(255, 255, 255, 0.3);
+}
+
+/* Demo Tour Field Highlighting */
+@keyframes demo-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7);
+    border-color: rgb(59, 130, 246);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(59, 130, 246, 0.2);
+    border-color: rgb(37, 99, 235);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7);
+    border-color: rgb(59, 130, 246);
+  }
+}
+
+.demo-highlight {
+  animation: demo-pulse 1.5s infinite;
+  border: 2px solid rgb(59, 130, 246) !important;
+  background-color: rgba(59, 130, 246, 0.05) !important;
+  transition: all 0.3s ease;
+}

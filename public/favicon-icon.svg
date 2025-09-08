@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Simplified favicon version - just the main checkmark -->
+  <g transform="translate(4, 4)">
+    <!-- Main checkmark shape optimized for small sizes -->
+    <path d="M6 8 L10 14 L18 4" stroke="#FF5655" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <!-- Secondary checkmark for depth -->
+    <path d="M8 10 L12 16 L20 6" stroke="#FF5655" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.7"/>
+  </g>
+</svg> 

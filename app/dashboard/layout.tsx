@@ -4,7 +4,26 @@ import { createClient } from '@/lib/supabase/client'
 import { redirect, usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, createContext, useContext } from 'react'
+import { ToastProvider } from '@/app/components/ToastProvider'
+import RoleGuard from '@/app/components/RoleGuard'
+import WorkflowTour from '@/app/components/WorkflowTour'
+
+// Tour Context
+interface TourContextType {
+  startTour: () => void
+  tourCompleted: boolean
+}
+
+const TourContext = createContext<TourContextType | undefined>(undefined)
+
+export const useTour = () => {
+  const context = useContext(TourContext)
+  if (!context) {
+    throw new Error('useTour must be used within TourContext')
+  }
+  return context
+}
 
 export default function DashboardLayout({
   children,
@@ -15,11 +34,51 @@ export default function DashboardLayout({
   const router = useRouter()
   const [user, setUser] = useState<any>(null)
   const [openDropdown, setOpenDropdown] = useState<string | null>(null)
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+  const [showTour, setShowTour] = useState(false) // Tour disabled
+  const [tourCompleted, setTourCompleted] = useState(false)
   const supabase = createClient()
 
   useEffect(() => {
     checkUser()
+    checkTourStatus()
   }, [])
+
+  const checkTourStatus = () => {
+    const tourStatus = localStorage.getItem('fixclan-tour-completed')
+    const tourInProgress = localStorage.getItem('tour-current-step')
+    
+    if (tourStatus === 'true') {
+      setTourCompleted(true)
+    } else {
+      setTourCompleted(false)
+      // Als tour al bezig was, hervat deze
+      if (tourInProgress) {
+        // setShowTour(true) // Tour disabled
+      }
+    }
+  }
+
+  const handleTourComplete = () => {
+    setShowTour(false)
+    setTourCompleted(true)
+    localStorage.setItem('fixclan-tour-completed', 'true')
+  }
+
+  const handleTourClose = () => {
+    setShowTour(false)
+    // Clean up localStorage when tour is closed/skipped
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('tour-current-step')
+    }
+  }
+
+  const startTour = () => {
+    // Tour disabled
+    return
+    setShowTour(true)
+    setTourCompleted(false)
+  }
 
   // Beheer dropdown state op basis van huidige pagina
   useEffect(() => {
@@ -33,6 +92,11 @@ export default function DashboardLayout({
       // Anders sluit de dropdown
       setOpenDropdown(null)
     }
+  }, [pathname])
+
+  // Sluit mobile menu wanneer route verandert
+  useEffect(() => {
+    setIsMobileMenuOpen(false)
   }, [pathname])
 
   const checkUser = async () => {
@@ -55,7 +119,7 @@ export default function DashboardLayout({
       href: '/dashboard',
       icon: (
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
         </svg>
       )
     },
@@ -90,6 +154,10 @@ export default function DashboardLayout({
         {
           name: 'Categorieën',
           href: '/dashboard/producten/categorieen'
+        },
+        {
+          name: 'Onderhoud',
+          href: '/dashboard/producten/onderhoud'
         }
       ]
     },
@@ -130,6 +198,24 @@ export default function DashboardLayout({
       )
     },
     {
+      name: 'Uren',
+      href: '/dashboard/uren',
+      icon: (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      )
+    },
+    {
+      name: 'Agenda',
+      href: '/dashboard/agenda',
+      icon: (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        </svg>
+      )
+    },
+    {
       name: 'Integraties',
       href: '/dashboard/integraties',
       icon: (
@@ -149,6 +235,10 @@ export default function DashboardLayout({
         </svg>
       ),
       subItems: [
+        {
+          name: 'Reparatie Statussen',
+          href: '/dashboard/instellingen/status-sets'
+        },
         {
           name: 'E-mail Service',
           href: '/dashboard/email'
@@ -175,151 +265,316 @@ export default function DashboardLayout({
     return isActive(href)
   }
 
-  if (!user) return null
-
-  return (
-    <div className="h-screen bg-gray-50 flex overflow-hidden">
-      {/* Sidebar - Fixed */}
-      <aside className="w-64 bg-white shadow-lg flex flex-col h-full">
-        <div className="p-6">
-          <h1 className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent">
-            Fietsen Reparatie
-          </h1>
+  const SidebarContent = () => (
+    <>
+      <div className="p-6">
+        <div className="flex items-center">
+          <img 
+            src="/faxclan (592 x 192 px).svg" 
+            alt="Fixclan Logo" 
+            className="h-14 w-auto"
+          />
         </div>
-        
-        <nav className="mt-2 px-3 flex-1 overflow-y-auto">
-          {menuItems.map((item) => (
-            <div key={item.href}>
-              {(item as any).hasDropdown ? (
-                <div className="relative">
-                  <button
-                    onClick={() => {
-                      // Navigeer naar de pagina
-                      router.push(item.href)
-                      // Toggle dropdown
-                      setOpenDropdown(openDropdown === item.name ? null : item.name)
-                    }}
-                    className={`w-full flex items-center px-4 py-3 mb-1 text-sm font-medium rounded-lg transition-all duration-200 ${
-                      isMainActive(item.href)
-                        ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30'
-                        : 'text-gray-700 hover:bg-gray-100'
-                    }`}
-                  >
-                    <span className={isMainActive(item.href) ? 'text-white' : 'text-gray-500'}>
-                      {item.icon}
-                    </span>
-                    <span className="ml-3">{item.name}</span>
-                  </button>
-                  
-                  {openDropdown === item.name && (
-                    <div className="ml-4 mb-1">
-                      {(item as any).subItems.map((subItem: any) => (
-                        <Link
-                          key={subItem.href}
-                          href={subItem.href}
-                          className={`flex items-center px-4 py-2 mb-1 text-sm rounded-lg transition-all duration-200 ${
-                            pathname.startsWith(subItem.href)
-                              ? 'bg-blue-100 text-blue-700 border-l-4 border-blue-500'
-                              : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-                          }`}
-                        >
-                          <span className="ml-6">{subItem.name}</span>
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <Link
-                  href={item.href}
-                  className={`flex items-center px-4 py-3 mb-1 text-sm font-medium rounded-lg transition-all duration-200 ${
-                    isActive(item.href)
-                      ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30'
+      </div>
+      
+      <nav className="mt-2 px-3 flex-1 overflow-y-auto" data-tour="sidebar">
+        {menuItems.map((item) => (
+          <div key={item.href}>
+            {(item as any).hasDropdown ? (
+              <div className="relative">
+                <button
+                  onClick={() => {
+                    // Navigeer naar de pagina
+                    router.push(item.href)
+                    // Toggle dropdown
+                    setOpenDropdown(openDropdown === item.name ? null : item.name)
+                  }}
+                  className={`w-full flex items-center px-4 py-3 mb-1 text-sm font-medium rounded-lg transition-all duration-200 ${
+                    isMainActive(item.href)
+                      ? 'text-orange-600 bg-white border border-orange-500 shadow-sm'
                       : 'text-gray-700 hover:bg-gray-100'
                   }`}
-                >
-                  <span className={isActive(item.href) ? 'text-white' : 'text-gray-500'}>
+                                  >
+                  <span className={isMainActive(item.href) ? 'text-orange-600' : 'text-gray-500'}>
                     {item.icon}
                   </span>
                   <span className="ml-3">{item.name}</span>
-                </Link>
-              )}
+                </button>
+                
+                {openDropdown === item.name && (
+                  <div className="ml-4 mb-1">
+                    {(item as any).subItems.map((subItem: any) => (
+                      <Link
+                        key={subItem.href}
+                        href={subItem.href}
+                        className={`flex items-center px-4 py-2 mb-1 text-sm rounded-lg transition-all duration-200 ${
+                          pathname.startsWith(subItem.href)
+                            ? 'bg-orange-100 text-orange-700 border-l-4 border-orange-500'
+                            : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                        }`}
+                      >
+                        <span className="ml-6">{subItem.name}</span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <Link
+                href={item.href}
+                className={`flex items-center px-4 py-3 mb-1 text-sm font-medium rounded-lg transition-all duration-200 ${
+                  isActive(item.href)
+                    ? 'text-orange-600 bg-white border border-orange-500 shadow-sm'
+                    : 'text-gray-700 hover:bg-gray-100'
+                }`}
+                              >
+                <span className={isActive(item.href) ? 'text-orange-600' : 'text-gray-500'}>
+                  {item.icon}
+                </span>
+                <span className="ml-3">{item.name}</span>
+              </Link>
+            )}
+          </div>
+        ))}
+      </nav>
+      
+      {/* User section at bottom */}
+      <div className="p-4 border-t border-gray-100">
+        <div className="flex items-center mb-4 p-2 rounded-lg bg-gray-50">
+          <div className="w-10 h-10 bg-gradient-to-br from-orange-500 to-orange-600 rounded-full flex items-center justify-center shadow-md">
+            <span className="text-white font-semibold">
+              {user?.email?.[0]?.toUpperCase() || 'U'}
+            </span>
+          </div>
+          <div className="ml-3 flex-1 min-w-0">
+            <p className="text-sm font-medium text-gray-900 truncate">
+              {user?.email}
+            </p>
+            <p className="text-xs text-gray-500">Online</p>
+          </div>
+        </div>
+        <button
+          onClick={handleSignOut}
+          className="w-full flex items-center justify-center px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:text-red-600 hover:border-red-200 transition-all duration-200"
+        >
+          <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+          </svg>
+          Uitloggen
+        </button>
+      </div>
+    </>
+  )
+
+  if (!user) return null
+
+  return (
+    <RoleGuard allowedRoles={['admin']}>
+      <ToastProvider>
+        <TourContext.Provider value={{ startTour, tourCompleted }}>
+        <div className="h-screen bg-gray-50 flex overflow-hidden">
+        {/* Mobile menu overlay */}
+        {isMobileMenuOpen && (
+          <div 
+            className="fixed inset-0 z-40 lg:hidden animate-fadeIn"
+                style={{
+                  background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(147, 51, 234, 0.1) 100%)',
+                  backdropFilter: 'blur(8px)',
+                  WebkitBackdropFilter: 'blur(8px)'
+                }}
+            onClick={() => setIsMobileMenuOpen(false)}
+          />
+        )}
+
+        {/* Sidebar - Desktop (hidden on mobile) */}
+        <aside className="hidden lg:flex w-64 bg-white shadow-lg flex-col h-full">
+          <SidebarContent />
+        </aside>
+
+        {/* Sidebar - Mobile (slide-out) */}
+        <aside className={`fixed top-0 left-0 z-50 w-64 h-full bg-white shadow-lg transform transition-transform duration-300 ease-in-out lg:hidden ${
+          isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}>
+          <div className="flex items-center justify-between p-6 border-b border-gray-200">
+            <div className="flex items-center">
+              <img 
+                src="/faxclan (592 x 192 px).svg" 
+                alt="Fixclan Logo" 
+                className="h-12 w-auto"
+              />
             </div>
-          ))}
-        </nav>
-        
-        {/* User section at bottom - No longer absolute */}
-        <div className="p-4 border-t border-gray-100">
-          <div className="flex items-center mb-4 p-2 rounded-lg bg-gray-50">
-            <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-full flex items-center justify-center shadow-md">
-              <span className="text-white font-semibold">
-                {user.email?.[0]?.toUpperCase() || 'U'}
-              </span>
-            </div>
-            <div className="ml-3 flex-1 min-w-0">
-              <p className="text-sm font-medium text-gray-900 truncate">
-                {user.email}
-              </p>
-              <p className="text-xs text-gray-500">Online</p>
+            <button
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="p-2 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+            >
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+          <div className="flex flex-col h-full overflow-hidden">
+            <nav className="mt-2 px-3 flex-1 overflow-y-auto">
+              {menuItems.map((item) => (
+                <div key={item.href}>
+                  {(item as any).hasDropdown ? (
+                    <div className="relative">
+                      <button
+                        onClick={() => {
+                          // Navigeer naar de pagina
+                          router.push(item.href)
+                          // Toggle dropdown
+                          setOpenDropdown(openDropdown === item.name ? null : item.name)
+                        }}
+                        className={`w-full flex items-center px-4 py-3 mb-1 text-sm font-medium rounded-lg transition-all duration-200 ${
+                          isMainActive(item.href)
+                            ? 'text-orange-600 bg-white border border-orange-500 shadow-sm'
+                            : 'text-gray-700 hover:bg-gray-100'
+                        }`}
+                      >
+                        <span className={isMainActive(item.href) ? 'text-orange-600' : 'text-gray-500'}>
+                          {item.icon}
+                        </span>
+                        <span className="ml-3">{item.name}</span>
+                      </button>
+                      
+                      {openDropdown === item.name && (
+                        <div className="ml-4 mb-1">
+                          {(item as any).subItems.map((subItem: any) => (
+                            <Link
+                              key={subItem.href}
+                              href={subItem.href}
+                              className={`flex items-center px-4 py-2 mb-1 text-sm rounded-lg transition-all duration-200 ${
+                                pathname.startsWith(subItem.href)
+                                  ? 'bg-orange-100 text-orange-700 border-l-4 border-orange-500'
+                                  : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                              }`}
+                            >
+                              <span className="ml-6">{subItem.name}</span>
+                            </Link>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <Link
+                      href={item.href}
+                      className={`flex items-center px-4 py-3 mb-1 text-sm font-medium rounded-lg transition-all duration-200 ${
+                        isActive(item.href)
+                          ? 'text-orange-600 bg-white border border-orange-500 shadow-sm'
+                          : 'text-gray-700 hover:bg-gray-100'
+                      }`}
+                    >
+                      <span className={isActive(item.href) ? 'text-orange-600' : 'text-gray-500'}>
+                        {item.icon}
+                      </span>
+                      <span className="ml-3">{item.name}</span>
+                    </Link>
+                  )}
+                </div>
+              ))}
+            </nav>
+            
+            {/* User section at bottom */}
+            <div className="p-4 border-t border-gray-100">
+              <div className="flex items-center mb-4 p-2 rounded-lg bg-gray-50">
+                <div className="w-10 h-10 bg-gradient-to-br from-orange-500 to-orange-600 rounded-full flex items-center justify-center shadow-md">
+                  <span className="text-white font-semibold">
+                    {user?.email?.[0]?.toUpperCase() || 'U'}
+                  </span>
+                </div>
+                <div className="ml-3 flex-1 min-w-0">
+                  <p className="text-sm font-medium text-gray-900 truncate">
+                    {user?.email}
+                  </p>
+                  <p className="text-xs text-gray-500">Online</p>
+                </div>
+              </div>
+              <button
+                onClick={handleSignOut}
+                className="w-full flex items-center justify-center px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:text-red-600 hover:border-red-200 transition-all duration-200"
+              >
+                <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                </svg>
+                Uitloggen
+              </button>
             </div>
           </div>
-          <button
-            onClick={handleSignOut}
-            className="w-full flex items-center justify-center px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 hover:text-red-600 hover:border-red-200 transition-all duration-200"
-          >
-            <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-            </svg>
-            Uitloggen
-          </button>
-        </div>
-      </aside>
+        </aside>
 
-      {/* Main content */}
-      <div className="flex-1 flex flex-col h-full overflow-hidden">
-        {/* Top bar - Fixed */}
-        <header className="bg-white shadow-sm border-b border-gray-200 flex-shrink-0">
-          <div className="px-8 py-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xl font-semibold text-gray-800">
-                {pathname === '/dashboard' && 'Dashboard'}
-                {pathname.includes('/klanten') && 'Klanten'}
-                {pathname === '/dashboard/producten' && 'Producten'}
-                {pathname.includes('/producten/categorieen') && 'Categorieën'}
-                {pathname.includes('/reparatie/nieuw') && 'Nieuwe Reparatie'}
-                {pathname.includes('/statistieken') && 'Statistieken'}
-                {pathname.includes('/facturen') && 'Facturen'}
-                {pathname.includes('/berichtflows') && 'Berichtflows'}
-                {pathname.includes('/medewerkers') && 'Medewerkers'}
-                {pathname.includes('/integraties') && 'Integraties'}
-                {pathname.includes('/instellingen') && 'Instellingen'}
-              </h2>
-              <div className="flex items-center space-x-4">
-                <button className="p-2 text-gray-400 hover:text-gray-600 transition-colors">
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                  </svg>
-                </button>
-                <button className="relative p-2 text-gray-400 hover:text-gray-600 transition-colors">
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                  </svg>
-                  <span className="absolute top-0 right-0 h-2 w-2 bg-red-500 rounded-full"></span>
-                </button>
+        {/* Main content */}
+        <div className="flex-1 flex flex-col h-full overflow-hidden">
+          {/* Top bar - Fixed */}
+          <header className="bg-white shadow-sm border-b border-gray-200 flex-shrink-0">
+            <div className="px-4 lg:px-8 py-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center">
+                  {/* Mobile menu button */}
+                  <button
+                    onClick={() => setIsMobileMenuOpen(true)}
+                    className="lg:hidden p-2 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors mr-4"
+                  >
+                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                  </button>
+                  
+                                   <h2 className="text-xl font-semibold text-gray-800" data-tour="dashboard-title">
+                   {pathname === '/dashboard' && 'Dashboard'}
+                   {pathname.includes('/klanten') && 'Klanten'}
+                   {pathname === '/dashboard/producten' && 'Producten'}
+                   {pathname.includes('/producten/categorieen') && 'Categorieën'}
+                   {pathname.includes('/reparatie/nieuw') && 'Nieuwe Reparatie'}
+                   {pathname.includes('/statistieken') && 'Statistieken'}
+                   {pathname.includes('/facturen') && 'Facturen'}
+                   {pathname.includes('/berichtflows') && 'Berichtflows'}
+                   {pathname.includes('/email-editor') && 'E-mail Templates'}
+                   {pathname.includes('/medewerkers') && 'Medewerkers'}
+                   {pathname.includes('/uren') && 'Uren'}
+                   {pathname.includes('/agenda') && 'Agenda'}
+                   {pathname.includes('/integraties') && 'Integraties'}
+                   {pathname.includes('/instellingen') && 'Instellingen'}
+                 </h2>
+                </div>
+                
+                <div className="flex items-center space-x-2 lg:space-x-4">
+                  <button className="p-2 text-gray-400 hover:text-gray-600 transition-colors">
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                  </button>
+                  <button className="relative p-2 text-gray-400 hover:text-gray-600 transition-colors">
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                    </svg>
+                    <span className="absolute top-0 right-0 h-2 w-2 bg-red-500 rounded-full"></span>
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-        </header>
-        
-        {/* Page content - Scrollable */}
-        <main className="flex-1 overflow-y-auto bg-gray-50">
-          <div className="p-8">
-            <div className="max-w-7xl mx-auto">
-              {children}
+          </header>
+          
+          {/* Page content - Scrollable */}
+          <main className="flex-1 overflow-y-auto bg-gray-50">
+            <div className="p-4 lg:p-8">
+              <div className="max-w-7xl mx-auto">
+                {children}
+              </div>
             </div>
-          </div>
-        </main>
-      </div>
-    </div>
+          </main>
+        </div>
+        </div>
+
+        {/* Global Tour Component - DISABLED */}
+        {false && (
+          <WorkflowTour
+            isOpen={showTour}
+            onClose={handleTourClose}
+            onComplete={handleTourComplete}
+          />
+        )}
+        </TourContext.Provider>
+      </ToastProvider>
+    </RoleGuard>
   )
 } 

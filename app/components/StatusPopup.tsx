@@ -33,11 +33,16 @@ interface StatusPopupProps {
     arbeidskosten?: number
     selectedProducts: SelectedProduct[]
   }) => void
+  isLoading?: boolean
   reparatieData?: {
     id: string
     klantnaam: string
     merk?: string
     totaal_prijs?: number
+    afgerond_door_monteur?: boolean
+    afgerond_gewerkte_uren?: number
+    afgerond_gebruikte_producten?: string
+    afgerond_door_medewerker_id?: string
   }
 }
 
@@ -46,6 +51,7 @@ export default function StatusPopup({
   onClose,
   onConfirm,
   onConfirmAndInvoice,
+  isLoading = false,
   reparatieData
 }: StatusPopupProps) {
   const [medewerkers, setMedewerkers] = useState<Medewerker[]>([])
@@ -54,13 +60,15 @@ export default function StatusPopup({
   const [selectedProducts, setSelectedProducts] = useState<SelectedProduct[]>([])
   const [showProductSelector, setShowProductSelector] = useState(false)
   const [loading, setLoading] = useState(false)
+
   const supabase = createClient()
 
   useEffect(() => {
     if (isOpen) {
       fetchMedewerkers()
+      loadMonteurData()
     }
-  }, [isOpen])
+  }, [isOpen, reparatieData])
 
   useEffect(() => {
     // Reset state when popup closes
@@ -86,14 +94,52 @@ export default function StatusPopup({
 
       if (!error && data) {
         setMedewerkers(data)
-        // Zoek de standaard medewerker
-        const standaard = data.find(m => m.is_standaard)
-        if (standaard) {
-          setSelectedMedewerker(standaard.id)
+        // Zoek de standaard medewerker (alleen als niet al door monteur afgerond)
+        if (!reparatieData?.afgerond_door_monteur) {
+          const standaard = data.find(m => m.is_standaard)
+          if (standaard) {
+            setSelectedMedewerker(standaard.id)
+          }
         }
       }
     } catch (error) {
       console.error('Error fetching medewerkers:', error)
+    }
+  }
+
+  const loadMonteurData = async () => {
+    // Als de reparatie door een monteur is afgerond, laad de gegevens
+    if (reparatieData?.afgerond_door_monteur && reparatieData?.afgerond_door_medewerker_id) {
+      console.log('🔄 Loading monteur completion data...')
+      
+      // Stel de monteur in
+      setSelectedMedewerker(reparatieData.afgerond_door_medewerker_id)
+      
+      // Stel de uren in
+      if (reparatieData.afgerond_gewerkte_uren) {
+        setUren(reparatieData.afgerond_gewerkte_uren.toString())
+      }
+      
+      // Laad de gebruikte producten
+      if (reparatieData.afgerond_gebruikte_producten) {
+        try {
+          const products = JSON.parse(reparatieData.afgerond_gebruikte_producten)
+          console.log('📦 Loading monteur products:', products)
+          
+          // Converteer naar het juiste formaat
+          const convertedProducts: SelectedProduct[] = products.map((product: any) => ({
+            product_id: product.id,
+            naam: product.naam,
+            prijs: product.verkoopprijs || product.prijs || 0,
+            aantal: product.aantal || 1
+          }))
+          
+          setSelectedProducts(convertedProducts)
+          console.log('✅ Loaded monteur products:', convertedProducts)
+        } catch (error) {
+          console.error('Error parsing monteur products:', error)
+        }
+      }
     }
   }
 
@@ -170,7 +216,8 @@ export default function StatusPopup({
     return {
       arbeidskosten,
       productTotaal,
-      nieuwTotaal: bestaandeTotaal + arbeidskosten + productTotaal
+      bestaandeTotaal,
+      nieuwTotaal: arbeidskosten + productTotaal // Alleen NIEUWE kosten voor factuur
     }
   }
 
@@ -207,8 +254,21 @@ export default function StatusPopup({
   if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 transition-all">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden transform transition-all">
+    <div 
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fadeIn"
+      style={{
+        background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(147, 51, 234, 0.1) 100%)',
+        backdropFilter: 'blur(8px)',
+        WebkitBackdropFilter: 'blur(8px)'
+      }}
+    >
+      <div 
+        className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden animate-scaleIn"
+        style={{
+          border: '1px solid rgba(255, 255, 255, 0.2)',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.1)'
+        }}
+      >
         {/* Header */}
         <div className="border-b border-gray-200 px-6 py-4">
           <div className="flex items-center justify-between">
@@ -238,6 +298,11 @@ export default function StatusPopup({
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
                 Arbeidskosten
+                {reparatieData?.afgerond_door_monteur && (
+                  <span className="ml-2 text-xs bg-green-100 text-green-700 px-2 py-1 rounded font-medium">
+                    ✓ Door monteur ingevuld
+                  </span>
+                )}
               </h4>
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -294,6 +359,11 @@ export default function StatusPopup({
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
                   </svg>
                   Gebruikte Producten
+                  {reparatieData?.afgerond_door_monteur && selectedProducts.length > 0 && (
+                    <span className="ml-2 text-xs bg-green-100 text-green-700 px-2 py-1 rounded font-medium">
+                      ✓ Door monteur toegevoegd
+                    </span>
+                  )}
                 </h4>
                 <button
                   onClick={() => setShowProductSelector(!showProductSelector)}
@@ -378,12 +448,7 @@ export default function StatusPopup({
               <h4 className="text-lg font-semibold text-gray-900 mb-4">Totaal Overzicht</h4>
               
               <div className="space-y-2 text-sm">
-                {reparatieData?.totaal_prijs && (
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Bestaande reparatiekosten:</span>
-                    <span className="font-medium text-gray-900">€{reparatieData.totaal_prijs.toFixed(2)}</span>
-                  </div>
-                )}
+
                 
                 {totals.arbeidskosten > 0 && (
                   <div className="flex justify-between">
@@ -405,6 +470,27 @@ export default function StatusPopup({
                 </div>
               </div>
             </div>
+
+            {/* Info over email opties */}
+            <div className="bg-blue-50 rounded-xl p-6 border border-blue-200">
+              <h4 className="text-lg font-semibold text-blue-900 mb-4 flex items-center">
+                <svg className="w-5 h-5 mr-2 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                Email Opties
+              </h4>
+              
+              <div className="space-y-3 text-sm">
+                <div className="flex items-center space-x-2">
+                  <div className="w-2 h-2 bg-gray-400 rounded-full"></div>
+                  <span className="text-gray-700"><strong>"Alleen Klaar markeren":</strong> Normale email zonder factuur</span>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <div className="w-2 h-2 bg-blue-600 rounded-full"></div>
+                  <span className="text-gray-700"><strong>"Klaar markeren + Factuur maken":</strong> Email met PDF factuur als bijlage</span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -413,29 +499,53 @@ export default function StatusPopup({
           <div className="flex flex-col sm:flex-row gap-3">
             <button
               onClick={handleConfirmAndInvoice}
-              disabled={loading}
+              disabled={isLoading || loading}
               className="flex-1 flex items-center justify-center px-6 py-3 text-sm font-medium text-white bg-gray-900 rounded-xl hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500 transition-all disabled:opacity-50"
             >
-              <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              {loading ? 'Bezig...' : 'Klaar markeren + Factuur maken'}
+              {isLoading || loading ? (
+                <>
+                  <svg className="animate-spin w-5 h-5 mr-2" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                  Bezig met factuur maken...
+                </>
+              ) : (
+                <>
+                  <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                  </svg>
+                  Klaar markeren + Factuur maken
+                </>
+              )}
             </button>
 
             <button
               onClick={handleConfirm}
-              disabled={loading}
+              disabled={isLoading || loading}
               className="flex-1 flex items-center justify-center px-6 py-3 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500 transition-all disabled:opacity-50"
             >
-              <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-              </svg>
-              Alleen "Klaar" markeren
+              {loading ? (
+                <>
+                  <svg className="animate-spin w-5 h-5 mr-2" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                  Bezig...
+                </>
+              ) : (
+                <>
+                  <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                  Alleen "Klaar" markeren
+                </>
+              )}
             </button>
 
             <button
               onClick={onClose}
-              disabled={loading}
+              disabled={isLoading || loading}
               className="sm:w-auto px-6 py-3 text-sm text-gray-500 hover:text-gray-700 transition-colors disabled:opacity-50"
             >
               Annuleren

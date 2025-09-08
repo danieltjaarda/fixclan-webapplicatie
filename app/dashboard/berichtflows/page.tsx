@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import Link from 'next/link'
+import LoadingSpinner from '@/app/components/LoadingSpinner'
 
 interface MessageTemplate {
   id?: string
@@ -19,7 +21,7 @@ interface ChannelConfig {
   name: string
   icon: React.ReactNode
   description: string
-  color: 'blue' | 'green' | 'purple'
+  color: 'blue' | 'green' | 'orange'
 }
 
 export default function BerichtflowsPage() {
@@ -31,6 +33,7 @@ export default function BerichtflowsPage() {
   const [activeChannel, setActiveChannel] = useState<Channel | null>(null)
   const [testingSend, setTestingSend] = useState<string | null>(null) // Track which template is being tested
   const [testMessage, setTestMessage] = useState<{type: 'success' | 'error', text: string} | null>(null)
+  const [customStatuses, setCustomStatuses] = useState<any[]>([])
   const supabase = createClient()
 
   const channels: ChannelConfig[] = [
@@ -38,8 +41,8 @@ export default function BerichtflowsPage() {
       id: 'email' as Channel, 
       name: 'E-mail', 
       icon: (
-        <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl flex items-center justify-center shadow-lg">
-          <svg className="w-9 h-9 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+          <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 8l7.89 7.89a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
           </svg>
         </div>
@@ -51,8 +54,8 @@ export default function BerichtflowsPage() {
       id: 'whatsapp' as Channel, 
       name: 'WhatsApp', 
       icon: (
-        <div className="w-16 h-16 bg-gradient-to-br from-green-500 to-green-600 rounded-2xl flex items-center justify-center shadow-lg">
-          <svg className="w-10 h-10 text-white" fill="currentColor" viewBox="0 0 24 24">
+        <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
+          <svg className="w-5 h-5 text-green-600" fill="currentColor" viewBox="0 0 24 24">
             <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.890-5.335 11.893-11.893A11.821 11.821 0 0020.885 3.488"/>
           </svg>
         </div>
@@ -64,30 +67,236 @@ export default function BerichtflowsPage() {
       id: 'sms' as Channel, 
       name: 'SMS', 
       icon: (
-        <div className="w-16 h-16 bg-gradient-to-br from-purple-500 to-purple-600 rounded-2xl flex items-center justify-center shadow-lg">
-          <svg className="w-9 h-9 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 8h10m0 0V6a2 2 0 00-2-2H9a2 2 0 00-2 2v2m10 0v10a2 2 0 01-2 2H9a2 2 0 01-2-2V8m10 0H7m5 5h.01M9 16h.01M15 16h.01" />
-          </svg>
+        <div className="w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center">
+          <div className="relative">
+            <svg className="w-5 h-5 text-orange-600" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M20 2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h4l4 4 4-4h4c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/>
+            </svg>
+            <div className="absolute inset-0 flex items-center justify-center">
+              <span className="text-xs font-bold text-orange-600">SMS</span>
+            </div>
+          </div>
         </div>
       ),
       description: 'Korte SMS berichten',
-      color: 'purple'
+      color: 'orange'
     }
   ]
 
-  const statusOptions = [
-    { value: 'nieuwe_reparatie', label: 'Nieuwe Reparatie', description: 'Wordt verzonden wanneer een nieuwe reparatie wordt aangemaakt' },
-    { value: 'in_behandeling', label: 'In Behandeling', description: 'Wordt verzonden wanneer de reparatie gestart wordt' },
-    { value: 'diagnose_compleet', label: 'Diagnose Compleet', description: 'Wordt verzonden na het voltooien van de diagnose' },
-    { value: 'reparatie_gestart', label: 'Reparatie Gestart', description: 'Wordt verzonden wanneer de reparatie begint' },
-    { value: 'onderdelen_besteld', label: 'Onderdelen Besteld', description: 'Wordt verzonden wanneer onderdelen besteld zijn' },
-    { value: 'klaar_voor_afhalen', label: 'Klaar voor Afhalen', description: 'Wordt verzonden wanneer de reparatie klaar is' },
+  // Dynamic status options from custom_statuses table with fallback
+  const fallbackStatuses = [
+    { value: 'aangemeld', label: 'Aangemeld', description: 'Wordt verzonden wanneer een nieuwe reparatie wordt aangemeld' },
+    { value: 'bij_monteur', label: 'Bij Monteur', description: 'Wordt verzonden wanneer de reparatie gestart wordt' },
+    { value: 'klaar', label: 'Klaar', description: 'Wordt verzonden wanneer de reparatie klaar is voor ophalen' },
     { value: 'opgehaald', label: 'Opgehaald', description: 'Wordt verzonden na het ophalen van de fiets' }
   ]
+  
+  const statusOptions = customStatuses.length > 0 
+    ? customStatuses.map(status => ({
+        value: status.name,
+        label: status.label,
+        description: status.description || `Wordt verzonden bij status: ${status.label}`
+      }))
+    : fallbackStatuses
 
   useEffect(() => {
-    fetchTemplates()
+    fetchCustomStatuses()
   }, [])
+
+  useEffect(() => {
+    // Altijd templates laden, ook met fallback statussen
+    fetchTemplates()
+  }, [customStatuses])
+
+  const fetchCustomStatuses = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+
+      const { data, error } = await supabase
+        .from('custom_statuses')
+        .select('*')
+        .eq('user_id', user.id)
+        .eq('active', true)
+        .order('sort_order')
+
+      if (error) throw error
+      
+      // Als er geen statussen zijn, voeg de default statussen toe
+      if (!data || data.length === 0) {
+        console.log('No custom statuses found, creating default statuses...')
+        await createDefaultStatuses(user.id)
+        // Herlaad de statussen na het toevoegen van defaults
+        const { data: newData } = await supabase
+          .from('custom_statuses')
+          .select('*')
+          .eq('user_id', user.id)
+          .eq('active', true)
+          .order('sort_order')
+        setCustomStatuses(newData || [])
+        await ensureTemplatesForAllStatuses(newData || [], user.id)
+      } else {
+        setCustomStatuses(data || [])
+        // Check en maak automatisch SMS templates voor nieuwe custom statussen
+        await ensureTemplatesForAllStatuses(data || [], user.id)
+      }
+    } catch (error) {
+      console.error('Error fetching custom statuses:', error)
+    }
+  }
+
+  const ensureTemplatesForAllStatuses = async (statuses: any[], userId: string) => {
+    try {
+      // Haal bestaande templates op voor zowel SMS als Email
+      const { data: existingTemplates } = await supabase
+        .from('message_templates')
+        .select('status, channel')
+        .eq('user_id', userId)
+
+      const existingSMSStatuses = existingTemplates?.filter(t => t.channel === 'sms').map(t => t.status) || []
+      const existingEmailStatuses = existingTemplates?.filter(t => t.channel === 'email').map(t => t.status) || []
+
+      // Maak SMS templates voor custom statussen die nog geen SMS template hebben
+      const missingSMSTemplates = statuses
+        .filter(status => !existingSMSStatuses.includes(status.name))
+        .map(status => ({
+          user_id: userId,
+          status: status.name,
+          subject: '', // SMS heeft geen subject
+          content: `Hallo {{klantnaam}}, de status van uw {{merk}} is gewijzigd naar: ${status.label}. {{bedrijfsnaam}}`,
+          active: true,
+          channel: 'sms'
+        }))
+
+      // Maak Email templates voor custom statussen die nog geen Email template hebben
+      const missingEmailTemplates = statuses
+        .filter(status => !existingEmailStatuses.includes(status.name))
+        .map(status => ({
+          user_id: userId,
+          status: status.name,
+          subject: `Status update: ${status.label} - {{bedrijfsnaam}}`,
+          content: `
+<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; color: #333;">
+  {{#if logo_url}}
+  <div style="text-align: center; margin-bottom: 30px; padding: 20px; background: #f8fafc; border-radius: 10px;">
+    <img src="{{logo_url}}" alt="{{bedrijfsnaam}}" style="max-height: 80px; max-width: 200px; height: auto;">
+  </div>
+  {{/if}}
+  <div style="background: linear-gradient(135deg, #0369a1 0%, #0284c7 100%); padding: 30px; border-radius: 10px; text-align: center; margin-bottom: 30px;">
+    <h1 style="color: white; margin: 0; font-size: 24px;">🔄 Status Update: ${status.label}</h1>
+  </div>
+  
+  <div style="background: #f0f9ff; padding: 25px; border-radius: 8px; border-left: 4px solid #0369a1; margin-bottom: 20px;">
+    <h2 style="color: #0369a1; margin-top: 0;">Beste {{klantnaam}},</h2>
+    <p style="color: #374151; font-size: 16px; line-height: 1.5;">
+      De status van uw {{merk}}{{#if model}} {{model}}{{/if}} is bijgewerkt naar: <strong>${status.label}</strong>
+    </p>
+    {{#if probleem}}
+    <p style="color: #374151; font-size: 14px; margin-top: 15px;">
+      <strong>Probleem:</strong> {{probleem}}
+    </p>
+    {{/if}}
+  </div>
+  
+  <div style="background: #f9fafb; padding: 20px; border-radius: 8px; text-align: center;">
+    <p style="color: #6b7280; font-size: 14px; margin: 0;">
+      Met vriendelijke groet,<br>
+      <strong>{{bedrijfsnaam}}</strong>
+    </p>
+  </div>
+</div>`,
+          active: true,
+          channel: 'email'
+        }))
+
+      // Insert SMS templates
+      if (missingSMSTemplates.length > 0) {
+        const { error: smsError } = await supabase
+          .from('message_templates')
+          .insert(missingSMSTemplates)
+        
+        if (smsError) {
+          console.error('Error creating SMS templates for custom statuses:', smsError)
+        } else {
+          console.log(`Created ${missingSMSTemplates.length} SMS templates for custom statuses`)
+        }
+      }
+
+      // Insert Email templates
+      if (missingEmailTemplates.length > 0) {
+        const { error: emailError } = await supabase
+          .from('message_templates')
+          .insert(missingEmailTemplates)
+        
+        if (emailError) {
+          console.error('Error creating Email templates for custom statuses:', emailError)
+        } else {
+          console.log(`Created ${missingEmailTemplates.length} Email templates for custom statuses`)
+        }
+      }
+
+      // Log totaal aantal nieuwe templates
+      const totalNewTemplates = missingSMSTemplates.length + missingEmailTemplates.length
+      if (totalNewTemplates > 0) {
+        console.log(`✅ Automatically created ${totalNewTemplates} templates (${missingSMSTemplates.length} SMS + ${missingEmailTemplates.length} Email) for custom statuses`)
+      }
+
+    } catch (error) {
+      console.error('Error ensuring templates for all statuses:', error)
+    }
+  }
+
+  const createDefaultStatuses = async (userId: string) => {
+    const defaultStatuses = [
+      {
+        name: 'aangemeld',
+        label: 'Aangemeld', 
+        description: 'Wordt verzonden wanneer een nieuwe reparatie wordt aangemeld',
+        color: '#3B82F6',
+        sort_order: 1,
+        user_id: userId,
+        active: true
+      },
+      {
+        name: 'bij_monteur',
+        label: 'Bij Monteur',
+        description: 'Wordt verzonden wanneer de reparatie gestart wordt', 
+        color: '#F59E0B',
+        sort_order: 2,
+        user_id: userId,
+        active: true
+      },
+      {
+        name: 'klaar',
+        label: 'Klaar',
+        description: 'Wordt verzonden wanneer de reparatie klaar is voor ophalen',
+        color: '#10B981', 
+        sort_order: 3,
+        user_id: userId,
+        active: true
+      },
+      {
+        name: 'opgehaald',
+        label: 'Opgehaald',
+        description: 'Wordt verzonden na het ophalen van de fiets',
+        color: '#6B7280',
+        sort_order: 4,
+        user_id: userId,
+        active: true
+      }
+    ]
+
+    const { error } = await supabase
+      .from('custom_statuses')
+      .insert(defaultStatuses)
+
+    if (error) {
+      console.error('Error creating default statuses:', error)
+      throw error
+    }
+
+    console.log('Successfully created default statuses')
+  }
 
   const fetchTemplates = async () => {
     try {
@@ -137,204 +346,222 @@ export default function BerichtflowsPage() {
   const getDefaultSubject = (status: string, channel: Channel) => {
     if (channel === 'sms') return '' // SMS heeft geen onderwerp
     
-    const subjects = {
-      nieuwe_reparatie: '🧪 SMTP Test - Fietsreparatie Systeem Werkt!',
-      in_behandeling: 'Uw fietsreparatie is in behandeling genomen',
-      diagnose_compleet: 'Diagnose van uw fiets is voltooid',
-      reparatie_gestart: 'Wij zijn gestart met de reparatie van uw fiets',
-      onderdelen_besteld: 'Onderdelen voor uw fiets zijn besteld',
-      klaar_voor_afhalen: 'Uw fiets is klaar voor afhalen!',
-      opgehaald: 'Bedankt voor het vertrouwen in onze service'
+    const defaultSubjects = {
+      aangemeld: 'Uw fiets is aangemeld - {{bedrijfsnaam}}',
+      bij_monteur: 'Uw fiets wordt nu gerepareerd - {{bedrijfsnaam}}',
+      klaar: 'Uw fiets is klaar! - {{bedrijfsnaam}}',
+      opgehaald: 'Bedankt voor uw vertrouwen! - {{bedrijfsnaam}}'
     }
-    return subjects[status as keyof typeof subjects] || 'Update over uw fietsreparatie'
+    
+    // Voor custom statussen, maak een generiek onderwerp
+    if (defaultSubjects[status as keyof typeof defaultSubjects]) {
+      return defaultSubjects[status as keyof typeof defaultSubjects]
+    } else {
+      const customStatus = customStatuses.find(s => s.name === status)
+      const statusLabel = customStatus?.label || status
+      return `Status update: ${statusLabel} - {{bedrijfsnaam}}`
+    }
   }
 
   const getDefaultContent = (status: string, channel: Channel) => {
     if (channel === 'sms') {
-      const smsContents = {
-        nieuwe_reparatie: 'Hallo {{klant_naam}}, uw {{fiets_merk}} is aangemeld voor reparatie. Reparatienummer: {{reparatie_nummer}}. Wij houden u op de hoogte.',
-        in_behandeling: 'Hallo {{klant_naam}}, uw {{fiets_merk}} is nu in behandeling. Wij starten met de diagnose.',
-        diagnose_compleet: 'Hallo {{klant_naam}}, diagnose van uw {{fiets_merk}} is klaar. Geschatte kosten: €{{geschatte_kosten}}. Wij nemen contact op.',
-        reparatie_gestart: 'Hallo {{klant_naam}}, wij zijn gestart met de reparatie van uw {{fiets_merk}}.',
-        onderdelen_besteld: 'Hallo {{klant_naam}}, onderdelen voor uw {{fiets_merk}} zijn besteld. Verwachte levering: {{levering_datum}}.',
-        klaar_voor_afhalen: 'Hallo {{klant_naam}}, uw {{fiets_merk}} is klaar! Totaal: €{{totale_kosten}}. U kunt hem ophalen.',
-        opgehaald: 'Hallo {{klant_naam}}, bedankt voor uw vertrouwen! {{garantie_periode}} maanden garantie op de reparatie.'
+      // Default SMS templates voor alle statussen
+      const defaultSmsTemplates = {
+        aangemeld: 'Hallo {{klantnaam}}, uw {{merk}} is aangemeld bij {{bedrijfsnaam}}. Wij gaan er zo snel mogelijk mee aan de slag!',
+        bij_monteur: 'Hallo {{klantnaam}}, onze monteur is begonnen met de reparatie van uw {{merk}}. We houden u op de hoogte.',
+        klaar: 'Hallo {{klantnaam}}, uw {{merk}} is klaar! U kunt hem ophalen tijdens onze openingstijden.',
+        opgehaald: 'Hallo {{klantnaam}}, bedankt voor uw vertrouwen in {{bedrijfsnaam}}! Veel fietsplezier!'
       }
-      return smsContents[status as keyof typeof smsContents] || 'Update over uw fietsreparatie'
+      
+      // Als het een custom status is, maak een generic template
+      if (defaultSmsTemplates[status as keyof typeof defaultSmsTemplates]) {
+        return defaultSmsTemplates[status as keyof typeof defaultSmsTemplates]
+      } else {
+        // Generic template voor custom statussen
+        const customStatus = customStatuses.find(s => s.name === status)
+        const statusLabel = customStatus?.label || status
+        return `Hallo {{klantnaam}}, de status van uw {{merk}} is gewijzigd naar: ${statusLabel}. {{bedrijfsnaam}}`
+      }
     }
 
     if (channel === 'whatsapp') {
       const whatsappContents = {
-        nieuwe_reparatie: `Hallo {{klant_naam}}! 👋
+        aangemeld: `Hallo {{klantnaam}}! 👋
 
-Uw {{fiets_merk}} is aangemeld voor reparatie.
+Uw {{merk}} is aangemeld bij {{bedrijfsnaam}}.
 
-🔧 **Reparatienummer:** {{reparatie_nummer}}
-📝 **Probleem:** {{probleem_omschrijving}}
+🔧 **Merk:** {{merk}}
+📝 **Probleem:** {{probleem}}
 
-Wij houden u op de hoogte van de voortgang!`,
+Wij gaan er zo snel mogelijk mee aan de slag! 🚴‍♂️`,
 
-        in_behandeling: `Hallo {{klant_naam}}! 🔧
+        bij_monteur: `Hallo {{klantnaam}}! 🔧
 
-Uw {{fiets_merk}} is nu in behandeling.
+Onze monteur is begonnen met de reparatie van uw {{merk}}.
 
-⏱️ **Status:** Diagnose wordt uitgevoerd
-📅 **Geschatte tijd:** {{geschatte_tijd}}
+⏱️ **Status:** Reparatie in uitvoering
+🛠️ **Update:** Volgt binnenkort
 
-U ontvangt bericht zodra we meer weten!`,
+We houden u op de hoogte van de voortgang!`,
 
-        diagnose_compleet: `Hallo {{klant_naam}}! ✅
+        klaar: `Hallo {{klantnaam}}! 🎉
 
-De diagnose van uw {{fiets_merk}} is voltooid.
+Fantastisch nieuws! Uw {{merk}} is klaar voor ophalen.
 
-🔍 **Gevonden:** {{diagnose_resultaat}}
-💰 **Geschatte kosten:** €{{geschatte_kosten}}
+✅ **Status:** Reparatie voltooid
+📍 **Ophalen:** Tijdens onze openingstijden
+🕐 **Info:** Neem geldig ID mee
 
-Wij nemen contact op voor akkoord!`,
+We kijken ernaar uit u weer te zien!`,
 
-        reparatie_gestart: `Hallo {{klant_naam}}! 🛠️
+        opgehaald: `Hallo {{klantnaam}}! 🙏
 
-Wij zijn gestart met de reparatie van uw {{fiets_merk}}.
+Bedankt voor uw vertrouwen in {{bedrijfsnaam}}!
 
-⚙️ **Werkzaamheden:** {{werkzaamheden}}
-📅 **Klaar op:** {{verwachte_datum}}`,
+🛡️ **Garantie:** Op uitgevoerde reparatie
+📞 **Service:** Voor vragen altijd welkom
+🚴‍♂️ **Tip:** Regelmatig onderhoud houdt uw fiets in topconditie
 
-        onderdelen_besteld: `Hallo {{klant_naam}}! 📦
-
-Onderdelen voor uw {{fiets_merk}} zijn besteld.
-
-🛍️ **Onderdelen:** {{onderdelen_lijst}}
-🚚 **Levering:** {{levering_datum}}
-
-Zodra binnen, vervolgen wij de reparatie!`,
-
-        klaar_voor_afhalen: `Hallo {{klant_naam}}! 🎉
-
-Goed nieuws! Uw {{fiets_merk}} is klaar voor afhalen.
-
-✅ **Werkzaamheden:** {{uitgevoerde_werkzaamheden}}
-💰 **Totaal:** €{{totale_kosten}}
-
-📍 **Afhalen:** {{openingstijden}}`,
-
-        opgehaald: `Hallo {{klant_naam}}! 🙏
-
-Bedankt voor het vertrouwen in onze service!
-
-🛡️ **Garantie:** {{garantie_periode}} maanden
-📞 **Service:** Bij vragen altijd welkom
-
-Tot de volgende keer! 🚴‍♂️`
+Tot de volgende keer!`
       }
       return whatsappContents[status as keyof typeof whatsappContents] || 'Update over uw fietsreparatie'
     }
 
-    // E-mail content (bestaande content)
+    // E-mail content - FixClan professionele templates met logo ondersteuning
     const contents = {
-      nieuwe_reparatie: `🧪 SMTP TEST E-MAIL - Nieuwe Reparatie
+      aangemeld: `<!-- Logo wordt automatisch ingevoegd door het systeem -->
+<div style="text-align: center; margin-bottom: 30px;">
+  {{#if logo_url}}
+  <img src="{{logo_url}}" alt="{{bedrijfsnaam}}" style="max-height: 80px; max-width: 200px;">
+  {{/if}}
+</div>
 
-Beste {{klant_naam}},
+Beste {{klantnaam}},
 
-✅ SMTP configuratie test succesvol! Deze e-mail bevestigt dat uw automatische berichten correct worden verzonden.
+Uw fiets is succesvol aangemeld bij {{bedrijfsnaam}}. We gaan er zo snel mogelijk mee aan de slag!
 
-**📝 Test Reparatie Details:**
-- Fiets: {{fiets_merk}}
-- Probleem: {{probleem_omschrijving}} 
-- Reparatienummer: {{reparatie_nummer}}
-- Test tijdstip: {{test_tijdstip}}
+**📋 Reparatie Details:**
+- Merk: {{merk}}
+{{#if model}}
+- Model: {{model}}
+{{/if}}
+{{#if probleem}}
+- Probleem: {{probleem}}
+{{/if}}
 
-**🔧 Alle placeholders worden correct vervangen:**
-- Klant naam: {{klant_naam}}
-- Bedrijf naam: {{bedrijf_naam}}
-- Fiets merk: {{fiets_merk}}
+**🔄 Volgende Stappen:**
+• Wij bekijken uw fiets en stellen een reparatieplan op
+• U ontvangt bericht wanneer we beginnen met repareren
+• Zodra uw fiets klaar is, laten we het u weten
 
-Als u deze e-mail ontvangt betekent dit dat:
-✅ Uw SMTP instellingen correct zijn
-✅ E-mail templates werken zoals verwacht  
-✅ Automatische berichten naar klanten zullen functioneren
-
-**Volgende stappen:**
-1. Pas uw templates aan naar uw eigen teksten
-2. Test eventueel andere templates
-3. Activeer automatische verzending bij status wijzigingen
+Voor vragen kunt u altijd contact met ons opnemen.
 
 Met vriendelijke groet,
-{{bedrijf_naam}}
+{{bedrijfsnaam}}
 
 ---
-🛠️ Dit is een automatisch gegenereerde test e-mail van uw fietsenreparatie dashboard.`,
-      in_behandeling: `Beste {{klant_naam}},
+Dit is een automatisch gegenereerd bericht.`,
 
-Wij hebben uw {{fiets_merk}} in behandeling genomen en zijn begonnen met de diagnose.
+      bij_monteur: `<!-- Logo wordt automatisch ingevoegd door het systeem -->
+<div style="text-align: center; margin-bottom: 30px;">
+  {{#if logo_url}}
+  <img src="{{logo_url}}" alt="{{bedrijfsnaam}}" style="max-height: 80px; max-width: 200px;">
+  {{/if}}
+</div>
 
-**Status:** In behandeling
-**Geschatte doorlooptijd:** {{geschatte_tijd}}
+Beste {{klantnaam}},
 
-U ontvangt bericht zodra wij meer weten.
+Goed nieuws! Onze monteur is begonnen met de reparatie van uw {{merk}}{{#if model}} {{model}}{{/if}}.
 
-Met vriendelijke groet,
-{{bedrijf_naam}}`,
-      diagnose_compleet: `Beste {{klant_naam}},
+**🔨 Reparatie in Uitvoering:**
+{{#if probleem}}
+Probleem: {{probleem}}
+{{/if}}
 
-De diagnose van uw {{fiets_merk}} is voltooid.
+Onze ervaren monteur zorgt ervoor dat uw fiets weer in perfecte staat komt. 
+We houden u op de hoogte van de voortgang.
 
-**Gevonden problemen:**
-{{diagnose_resultaat}}
+**⏱️ Wat Nu?**
+• Uw fiets wordt vakkundig gerepareerd
+• We testen alles grondig na afronding
+• U krijgt bericht zodra uw fiets klaar is
 
-**Geschatte kosten:** €{{geschatte_kosten}}
-**Geschatte doorlooptijd:** {{geschatte_tijd}}
-
-Wij nemen contact met u op voor akkoord op de reparatie.
-
-Met vriendelijke groet,
-{{bedrijf_naam}}`,
-      reparatie_gestart: `Beste {{klant_naam}},
-
-Wij zijn gestart met de reparatie van uw {{fiets_merk}}.
-
-**Werkzaamheden:** {{werkzaamheden}}
-**Verwachte voltooiing:** {{verwachte_datum}}
-
-Wij houden u op de hoogte van de voortgang.
+Voor vragen over uw reparatie kunt u altijd contact opnemen.
 
 Met vriendelijke groet,
-{{bedrijf_naam}}`,
-      onderdelen_besteld: `Beste {{klant_naam}},
+{{bedrijfsnaam}}
 
-Voor de reparatie van uw {{fiets_merk}} hebben wij onderdelen besteld.
+---
+Dit is een automatisch gegenereerd bericht.`,
 
-**Bestelde onderdelen:** {{onderdelen_lijst}}
-**Verwachte levering:** {{levering_datum}}
+      klaar: `<!-- Logo wordt automatisch ingevoegd door het systeem -->
+<div style="text-align: center; margin-bottom: 30px;">
+  {{#if logo_url}}
+  <img src="{{logo_url}}" alt="{{bedrijfsnaam}}" style="max-height: 80px; max-width: 200px;">
+  {{/if}}
+</div>
 
-Zodra de onderdelen binnen zijn, vervolgen wij de reparatie.
+Beste {{klantnaam}},
+
+Fantastisch nieuws! Uw {{merk}}{{#if model}} {{model}}{{/if}} is volledig gerepareerd en klaar om opgehaald te worden!
+
+**✨ Reparatie Voltooid:**
+{{#if probleem}}
+Opgelost probleem: {{probleem}}
+{{/if}}
+
+Onze monteur heeft uw fiets vakkundig gerepareerd en getest. Alles werkt weer perfect!
+
+**🕐 Ophalen mogelijk tijdens onze openingstijden**
+
+**📍 Ophalen:**
+• Uw fiets staat klaar om opgehaald te worden
+• Neem een geldig identiteitsbewijs mee
+• Betaling kan contant of met pin
+
+We kijken ernaar uit u weer te zien!
 
 Met vriendelijke groet,
-{{bedrijf_naam}}`,
-      klaar_voor_afhalen: `Beste {{klant_naam}},
+{{bedrijfsnaam}}
 
-Goed nieuws! Uw {{fiets_merk}} is klaar voor afhalen.
+---
+Dit is een automatisch gegenereerd bericht.`,
 
-**Uitgevoerde werkzaamheden:** {{uitgevoerde_werkzaamheden}}
-**Totale kosten:** €{{totale_kosten}}
+      opgehaald: `<!-- Logo wordt automatisch ingevoegd door het systeem -->
+<div style="text-align: center; margin-bottom: 30px;">
+  {{#if logo_url}}
+  <img src="{{logo_url}}" alt="{{bedrijfsnaam}}" style="max-height: 80px; max-width: 200px;">
+  {{/if}}
+</div>
 
-U kunt uw fiets ophalen tijdens onze openingstijden:
-{{openingstijden}}
+Beste {{klantnaam}},
+
+Bedankt voor uw vertrouwen in {{bedrijfsnaam}}! Uw {{merk}}{{#if model}} {{model}}{{/if}} is succesvol opgehaald.
+
+**🚴‍♂️ Onderhoudstips:**
+Om uw fiets in topconditie te houden, geven we u graag deze tips mee:
+• Controleer regelmatig de bandenspanning
+• Smeer de ketting elke 200-300 kilometer
+• Reinig uw fiets na ritten in de regen
+• Laat uw fiets jaarlijks controleren voor optimale prestaties
+
+**⭐ Tevreden over onze Service?**
+Uw mening is belangrijk voor ons! Als u tevreden bent over onze service, 
+zouden we het zeer waarderen als u ons zou aanbevelen aan vrienden en familie.
+
+**🔧 Garantie & Service:**
+Op de uitgevoerde reparatie geldt onze standaard garantie. 
+Mocht er onverhoopt toch iets zijn, neem dan contact met ons op.
+
+Tot de volgende keer!
 
 Met vriendelijke groet,
-{{bedrijf_naam}}`,
-      opgehaald: `Beste {{klant_naam}},
+{{bedrijfsnaam}}
 
-Bedankt voor het vertrouwen in onze service. Wij hopen dat u tevreden bent met de reparatie van uw {{fiets_merk}}.
-
-**Garantie:** {{garantie_periode}} maanden op uitgevoerde werkzaamheden
-**Service:** Bij vragen kunt u altijd contact met ons opnemen
-
-Wij kijken uit naar uw volgende bezoek!
-
-Met vriendelijke groet,
-{{bedrijf_naam}}`
+---
+Dit is een automatisch gegenereerd bericht.`
     }
-    return contents[status as keyof typeof contents] || 'Beste {{klant_naam}},\n\nUpdate over uw fietsreparatie.\n\nMet vriendelijke groet,\n{{bedrijf_naam}}'
+    return contents[status as keyof typeof contents] || 'Beste {{klantnaam}},\n\nUpdate over uw fietsreparatie.\n\nMet vriendelijke groet,\n{{bedrijfsnaam}}'
   }
 
   const handleEdit = (template: MessageTemplate) => {
@@ -451,39 +678,61 @@ Met vriendelijke groet,
       // Als geen instellingen, gebruik standaard waarden
       const fromName = senderSettings?.from_name || 'Fietsenreparatie'
 
-      // Vervang placeholders met test data
+      // Haal bedrijfsgegevens op voor correcte test data
+      const { data: bedrijfsgegevens } = await supabase
+        .from('bedrijfsgegevens')
+        .select('bedrijfsnaam, logo_url')
+        .eq('user_id', user.id)
+        .single()
+
+      // Vervang placeholders met FixClan test data
       const testData = {
-        klant_naam: 'Test Klant',
-        fiets_merk: 'Giant Defy',
-        bedrijf_naam: fromName,
-        reparatie_nummer: 'TEST-' + Date.now(),
-        probleem_omschrijving: 'Test probleem voor demonstratie',
-        totale_kosten: '49.95',
-        geschatte_kosten: '45.00',
-        openingstijden: 'Ma-Vr: 9:00-17:00',
-        garantie_periode: '6',
-        test_tijdstip: new Date().toLocaleString('nl-NL')
+        klantnaam: 'Test Klant',
+        merk: 'Giant Defy',
+        model: 'Advanced Pro 1',
+        probleem: 'Test probleem: Versnellingen lopen niet soepel',
+        bedrijfsnaam: bedrijfsgegevens?.bedrijfsnaam || fromName,
+        logo_url: bedrijfsgegevens?.logo_url || ''
       }
 
       let testSubject = template.subject || ''
       let testContent = template.content || ''
 
-      // Vervang alle placeholders
+      // Vervang alle FixClan placeholders
       Object.entries(testData).forEach(([key, value]) => {
         const placeholder = `{{${key}}}`
         testSubject = testSubject.replace(new RegExp(placeholder, 'g'), value)
         testContent = testContent.replace(new RegExp(placeholder, 'g'), value)
       })
 
-      // Verstuur test e-mail
-      const response = await fetch('/api/send-template-email-resend', {
+      // Vervang conditionele placeholders
+      if (testData.model) {
+        testContent = testContent.replace(/\{\{#if model\}\}(.*?)\{\{\/if\}\}/g, '$1')
+      } else {
+        testContent = testContent.replace(/\{\{#if model\}\}(.*?)\{\{\/if\}\}/g, '')
+      }
+      
+      if (testData.probleem) {
+        testContent = testContent.replace(/\{\{#if probleem\}\}(.*?)\{\{\/if\}\}/g, '$1')
+      } else {
+        testContent = testContent.replace(/\{\{#if probleem\}\}(.*?)\{\{\/if\}\}/g, '')
+      }
+      
+      if (testData.logo_url) {
+        testContent = testContent.replace(/\{\{#if logo_url\}\}(.*?)\{\{\/if\}\}/g, '$1')
+      } else {
+        testContent = testContent.replace(/\{\{#if logo_url\}\}(.*?)\{\{\/if\}\}/g, '')
+      }
+
+      // Verstuur test e-mail via nieuwe FixClan API
+      const response = await fetch('/api/send-status-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           to: user.email, // Stuur naar de user zelf
           subject: `[TEST] ${testSubject}`,
-          content: testContent,
-          templateType: template.status
+          html: testContent,
+          status: template.status
         })
       })
 
@@ -524,85 +773,100 @@ Met vriendelijke groet,
   }
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div>
-      </div>
-    )
+    return <LoadingSpinner text="Berichtflows laden..." />
   }
 
   // Show channel selection if no channel is selected
   if (!activeChannel) {
     return (
       <div className="space-y-6">
-        {/* Header */}
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">Berichtflows</h1>
-          <p className="text-gray-600">
-            Kies een communicatiekanaal om de automatische berichten in te stellen voor verschillende reparatie statussen.
-          </p>
+        {/* Header - Shopify Style */}
+        <div className="bg-white rounded-lg border border-gray-200 p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl font-medium text-gray-900">Berichtflows</h1>
+              <p className="text-sm text-gray-500 mt-1">
+                Beheer automatische berichten voor verschillende communicatiekanalen
+              </p>
+            </div>
+          </div>
         </div>
 
-        {/* Channel Selection Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {/* Channel Selection Cards - Shopify Style */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {channels.map((channel) => (
             <div
               key={channel.id}
-              onClick={() => setActiveChannel(channel.id)}
-              className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 cursor-pointer hover:shadow-lg hover:border-gray-300 transition-all duration-200 group"
+              className="bg-white rounded-lg border border-gray-200 hover:border-gray-300 transition-colors duration-200"
             >
-                             <div className="text-center">
-                 <div className="flex justify-center items-center mb-6">
-                   <div className="transform group-hover:scale-105 transition-transform duration-200">
-                     {channel.icon}
-                   </div>
-                 </div>
-                
-                <h3 className="text-xl font-semibold text-gray-900 mb-2">{channel.name}</h3>
-                <p className="text-gray-600 mb-6">{channel.description}</p>
-                
-                                 <div className="bg-gray-50 rounded-lg p-4 mb-6">
-                   <p className="text-sm text-gray-700 font-medium mb-2">
-                     {getCurrentChannelTemplates().filter(t => t.channel === channel.id).length} van {statusOptions.length} templates ingesteld
-                   </p>
-                   <div className="w-full bg-gray-200 rounded-full h-2.5">
-                     <div 
-                       className={`h-2.5 rounded-full transition-all duration-300 ${
-                         channel.color === 'blue' ? 'bg-gradient-to-r from-blue-500 to-blue-600' :
-                         channel.color === 'green' ? 'bg-gradient-to-r from-green-500 to-green-600' :
-                         'bg-gradient-to-r from-purple-500 to-purple-600'
-                       }`}
-                       style={{ 
-                         width: `${(getCurrentChannelTemplates().filter(t => t.channel === channel.id).length / statusOptions.length) * 100}%` 
-                       }}
-                     ></div>
-                   </div>
-                 </div>
+              <div className="p-6">
+                <div className="flex items-start space-x-4">
+                  <div className="flex-shrink-0">
+                    {channel.icon}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-lg font-medium text-gray-900 mb-1">{channel.name}</h3>
+                    <p className="text-sm text-gray-500 mb-4">{channel.description}</p>
+                    
+                    <div className="text-xs text-gray-400 mb-4">
+                      {getCurrentChannelTemplates().filter(t => t.channel === channel.id).length} van {statusOptions.length} templates
+                    </div>
 
-                 <button className={`w-full text-white py-3 px-4 rounded-xl font-medium transition-all duration-200 transform hover:scale-105 shadow-lg ${
-                   channel.color === 'blue' ? 'bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700' :
-                   channel.color === 'green' ? 'bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700' :
-                   'bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700'
-                 }`}>
-                   Templates Beheren
-                 </button>
+                    <div className="space-y-2">
+                      {channel.id === 'email' ? (
+                        <Link
+                          href="/dashboard/email-editor"
+                          className="inline-flex items-center px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 transition-colors"
+                        >
+                          Templates Beheren
+                        </Link>
+                      ) : channel.id === 'sms' ? (
+                        <Link
+                          href="/dashboard/berichtflows/sms"
+                          className="inline-flex items-center px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 transition-colors"
+                        >
+                          Templates Bekijken
+                        </Link>
+                      ) : (
+                        <button 
+                          disabled
+                          className="inline-flex items-center px-3 py-2 text-sm font-medium text-gray-400 bg-gray-50 border border-gray-200 rounded-md cursor-not-allowed"
+                        >
+                          Binnenkort Beschikbaar
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           ))}
         </div>
 
-        {/* Quick Info */}
-        <div className="bg-blue-50 rounded-xl border border-blue-200 p-6">
-          <h3 className="text-lg font-semibold text-blue-900 mb-3">📱 Multi-kanaal Communicatie</h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-blue-800">
-            <div>
-              <strong>E-mail:</strong> Professionele, uitgebreide berichten met onderwerp en formele toon.
+        {/* Quick Info - Shopify Style */}
+        <div className="bg-gray-50 rounded-lg border border-gray-200 p-6">
+          <h3 className="text-base font-medium text-gray-900 mb-4">Communicatiekanalen</h3>
+          <div className="space-y-3">
+            <div className="flex items-start space-x-3">
+              <div className="w-2 h-2 bg-blue-500 rounded-full mt-2 flex-shrink-0"></div>
+              <div>
+                <p className="text-sm font-medium text-gray-900">E-mail</p>
+                <p className="text-sm text-gray-500">Professionele berichten met onderwerp en formele toon</p>
+              </div>
             </div>
-            <div>
-              <strong>WhatsApp:</strong> Informele, vriendelijke berichten met emoji's en markdown.
+            <div className="flex items-start space-x-3">
+              <div className="w-2 h-2 bg-green-500 rounded-full mt-2 flex-shrink-0"></div>
+              <div>
+                <p className="text-sm font-medium text-gray-900">WhatsApp</p>
+                <p className="text-sm text-gray-500">Informele berichten met emoji's en markdown</p>
+              </div>
             </div>
-            <div>
-              <strong>SMS:</strong> Korte, directe berichten onder 160 tekens voor snelle updates.
+            <div className="flex items-start space-x-3">
+              <div className="w-2 h-2 bg-orange-500 rounded-full mt-2 flex-shrink-0"></div>
+              <div>
+                <p className="text-sm font-medium text-gray-900">SMS</p>
+                <p className="text-sm text-gray-500">Korte berichten onder 160 tekens voor snelle updates</p>
+              </div>
             </div>
           </div>
         </div>
@@ -610,29 +874,34 @@ Met vriendelijke groet,
     )
   }
 
+  // Alleen email template management ondersteunen
+  if (activeChannel && activeChannel !== 'email') {
+    // Redirect terug naar hoofdpagina voor WhatsApp/SMS
+    setActiveChannel(null)
+    return <LoadingSpinner text="Laden..." />
+  }
+
   return (
     <div className="space-y-6">
-      {/* Header with Back Button */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            {/* Header with Back Button - Shopify Style */}
+      <div className="bg-white rounded-lg border border-gray-200 p-6">
         <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-4">
-                         <button
-               onClick={() => setActiveChannel(null)}
-               className="flex items-center text-gray-600 hover:text-gray-900 transition-colors"
-             >
-               <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-               </svg>
-               Terug naar overzicht
-             </button>
-          </div>
-                     <div className="flex items-center space-x-3">
-             <div className="transform scale-50 origin-left">
-               {getCurrentChannel()?.icon}
-             </div>
+          <button
+            onClick={() => setActiveChannel(null)}
+            className="inline-flex items-center px-3 py-2 text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors"
+          >
+            <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            </svg>
+            Terug naar berichtflows
+          </button>
+          
+          <div className="flex items-center space-x-3">
+            <div className="w-8 h-8">
+              {getCurrentChannel()?.icon}
+            </div>
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">{getCurrentChannel()?.name} Templates</h1>
-              <p className="text-gray-600">{getCurrentChannel()?.description}</p>
+              <h1 className="text-xl font-medium text-gray-900">{getCurrentChannel()?.name} Templates</h1>
             </div>
           </div>
         </div>
@@ -685,25 +954,13 @@ Met vriendelijke groet,
             <code className="text-blue-800 bg-white px-2 py-1 rounded">{'{{garantie_periode}}'}</code>
           </div>
         </div>
-        {activeChannel === 'sms' && (
-          <div className="mt-3 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-            <p className="text-sm text-yellow-800">
-              <strong>SMS Tips:</strong> Houd berichten kort (max 160 tekens aanbevolen). SMS heeft geen onderwerp.
-            </p>
-          </div>
-        )}
-        {activeChannel === 'whatsapp' && (
-          <div className="mt-3 p-3 bg-green-50 border border-green-200 rounded-lg">
-            <p className="text-sm text-green-800">
-              <strong>WhatsApp Tips:</strong> Gebruik emoji's voor meer engagement. Berichten kunnen langer zijn dan SMS.
-            </p>
-          </div>
-        )}
+        {/* Alleen email wordt ondersteund */}
       </div>
 
       {/* Templates List */}
       <div className="space-y-4">
-        {getCurrentChannelTemplates().map((template) => {
+        {getCurrentChannelTemplates().length > 0 && (
+          getCurrentChannelTemplates().map((template) => {
           const statusInfo = getStatusInfo(template.status)
           return (
             <div key={`${template.channel}-${template.status}`} className="bg-gray-50 rounded-xl border border-gray-200 p-6">
@@ -726,8 +983,7 @@ Met vriendelijke groet,
                     />
                   </button>
                   
-                  {/* Test Verzenden Knop - alleen voor e-mail */}
-                  {template.channel === 'email' && (
+                  {/* Test Verzenden Knop - nu altijd beschikbaar omdat alleen email ondersteund wordt */}
                     <button
                       onClick={() => handleTestSend(template)}
                       disabled={testingSend === `${template.channel}-${template.status}`}
@@ -750,7 +1006,6 @@ Met vriendelijke groet,
                         </>
                       )}
                     </button>
-                  )}
 
                   <button
                     onClick={() => handleEdit(template)}
@@ -765,16 +1020,13 @@ Met vriendelijke groet,
               </div>
 
               <div className="bg-white rounded-lg p-4 border border-gray-200">
-                {activeChannel !== 'sms' && (
-                  <div className="mb-3">
-                    <label className="text-sm font-medium text-gray-700">Onderwerp:</label>
-                    <p className="text-sm text-gray-900 mt-1">{template.subject}</p>
-                  </div>
-                )}
+                {/* Altijd onderwerp tonen omdat alleen email ondersteund wordt */}
+                <div className="mb-3">
+                  <label className="text-sm font-medium text-gray-700">Onderwerp:</label>
+                  <p className="text-sm text-gray-900 mt-1">{template.subject}</p>
+                </div>
                 <div>
-                  <label className="text-sm font-medium text-gray-700">
-                    {activeChannel === 'sms' ? 'Bericht:' : 'Inhoud:'}
-                  </label>
+                  <label className="text-sm font-medium text-gray-700">Inhoud:</label>
                   <p className="text-sm text-gray-900 mt-1 whitespace-pre-line line-clamp-3">
                     {template.content}
                   </p>
@@ -782,13 +1034,27 @@ Met vriendelijke groet,
               </div>
             </div>
           )
-        })}
+        })
+        )}
       </div>
 
       {/* Edit Modal */}
       {isModalOpen && editingTemplate && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden">
+        <div 
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fadeIn"
+          style={{
+            background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(147, 51, 234, 0.1) 100%)',
+            backdropFilter: 'blur(8px)',
+            WebkitBackdropFilter: 'blur(8px)'
+          }}
+        >
+          <div 
+            className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden animate-scaleIn"
+            style={{
+              border: '1px solid rgba(255, 255, 255, 0.2)',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.1)'
+            }}
+          >
             <div className="border-b border-gray-200 px-6 py-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-xl font-semibold text-gray-900 flex items-center">
@@ -811,42 +1077,47 @@ Met vriendelijke groet,
             </div>
 
             <div className="p-6 space-y-6 overflow-y-auto max-h-[calc(90vh-140px)]">
-              {activeChannel !== 'sms' && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    {activeChannel === 'whatsapp' ? 'Titel/Onderwerp (optioneel)' : 'E-mail Onderwerp'}
-                  </label>
-                  <input
-                    type="text"
-                    value={editingTemplate.subject}
-                    onChange={(e) => setEditingTemplate({...editingTemplate, subject: e.target.value})}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-500 focus:border-gray-500"
-                    placeholder={activeChannel === 'whatsapp' ? 'Optionele titel...' : 'Onderwerp van de e-mail'}
-                  />
-                </div>
-              )}
+              {/* Altijd onderwerp tonen omdat alleen email ondersteund wordt */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  E-mail Onderwerp
+                </label>
+                <input
+                  type="text"
+                  value={editingTemplate.subject}
+                  onChange={(e) => setEditingTemplate({...editingTemplate, subject: e.target.value})}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-500 focus:border-gray-500"
+                  placeholder="Onderwerp van de e-mail"
+                />
+              </div>
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  {activeChannel === 'sms' ? 'SMS Bericht' : 
-                   activeChannel === 'whatsapp' ? 'WhatsApp Bericht' : 'E-mail Inhoud'}
+                  E-mail Inhoud
                 </label>
                 <textarea
                   value={editingTemplate.content}
                   onChange={(e) => setEditingTemplate({...editingTemplate, content: e.target.value})}
-                  rows={activeChannel === 'sms' ? 4 : 15}
+                  rows={15}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-500 focus:border-gray-500 font-mono text-sm"
-                  placeholder={
-                    activeChannel === 'sms' ? 'Kort SMS bericht...' :
-                    activeChannel === 'whatsapp' ? 'WhatsApp bericht met emoji\'s...' :
-                    'Inhoud van de e-mail...'
-                  }
+                  placeholder="Inhoud van de e-mail..."
                 />
-                {activeChannel === 'sms' && (
-                  <p className="text-xs text-gray-500 mt-1">
-                    Karakters: {editingTemplate.content.length} (aanbevolen: max 160)
-                  </p>
-                )}
+              </div>
+
+              {/* Beschikbare variabelen voor templates */}
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <h4 className="text-sm font-medium text-blue-900 mb-2">Beschikbare variabelen:</h4>
+                <div className="grid grid-cols-2 gap-2 text-xs text-blue-700">
+                  <div><code>{'{{klantnaam}}'}</code> - Naam van de klant</div>
+                  <div><code>{'{{merk}}'}</code> - Merk van de fiets</div>
+                  <div><code>{'{{model}}'}</code> - Model van de fiets</div>
+                  <div><code>{'{{probleem}}'}</code> - Beschrijving probleem</div>
+                  <div><code>{'{{bedrijfsnaam}}'}</code> - Jouw bedrijfsnaam</div>
+                  <div><code>{'{{totaal_prijs}}'}</code> - Totale reparatieprijs</div>
+                </div>
+                <p className="text-xs text-blue-600 mt-2">
+                  ✨ Tip: Deze variabelen worden automatisch vervangen met echte gegevens bij het versturen
+                </p>
               </div>
 
               <div className="flex items-center">
@@ -858,7 +1129,7 @@ Met vriendelijke groet,
                   className="h-4 w-4 text-gray-600 focus:ring-gray-500 border-gray-300 rounded"
                 />
                 <label htmlFor="active" className="ml-2 text-sm font-medium text-gray-700">
-                  Actief - Dit template wordt automatisch verzonden via {getCurrentChannel()?.name}
+                  Actief - Dit template wordt automatisch verzonden via E-mail
                 </label>
               </div>
             </div>

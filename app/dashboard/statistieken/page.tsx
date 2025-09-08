@@ -663,10 +663,10 @@ export default function StatistiekenPage() {
                 <div className="w-8 h-8 bg-gray-200 rounded-md animate-pulse"></div>
               </div>
               <div className="inline-flex bg-gray-100 rounded-lg p-1">
-                {[...Array(4)].map((_, i) => (
+              {[...Array(4)].map((_, i) => (
                   <div key={i} className="h-8 bg-gray-200 rounded-md w-16 animate-pulse"></div>
-                ))}
-              </div>
+              ))}
+            </div>
             </div>
           </div>
           
@@ -693,11 +693,11 @@ export default function StatistiekenPage() {
     )
   }
 
-      return (
+  return (
       <div className="min-h-screen bg-slate-50 p-6">
-        <div className="max-w-7xl mx-auto">
+      <div className="max-w-7xl mx-auto">
           {/* Enhanced Header */}
-          <div className="mb-8">
+        <div className="mb-8">
             <div className="flex items-center mb-2">
               <div className="p-3 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl mr-4">
                 <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -709,7 +709,7 @@ export default function StatistiekenPage() {
               </h1>
             </div>
             <p className="text-slate-600 text-lg">Inzicht in uw financiële prestaties en bedrijfsvoering</p>
-          </div>
+        </div>
 
         {/* Modern Period Navigation */}
         <div className="flex items-center justify-between bg-white border border-gray-200 rounded-lg p-4 mb-8">
@@ -756,7 +756,7 @@ export default function StatistiekenPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
           {/* Totale Omzet */}
           <div className="bg-white border border-gray-200 rounded-lg p-6 hover:border-gray-300 transition-colors">
-            <div>
+              <div>
               <p className="text-sm font-semibold text-slate-700 uppercase tracking-wide mb-3">Totale Omzet</p>
               <p className="text-3xl font-bold text-slate-900">{formatCurrency(kpiData.totaleOmzet)}</p>
               {(() => {
@@ -778,7 +778,7 @@ export default function StatistiekenPage() {
 
           {/* Netto Winst */}
           <div className="bg-white border border-gray-200 rounded-lg p-6 hover:border-gray-300 transition-colors">
-            <div>
+              <div>
               <div className="flex items-center mb-3">
                 <p className="text-sm font-semibold text-slate-700 uppercase tracking-wide">Netto Winst</p>
                 <button 
@@ -810,7 +810,7 @@ export default function StatistiekenPage() {
 
           {/* Personeelskosten */}
           <div className="bg-white border border-gray-200 rounded-lg p-6 hover:border-gray-300 transition-colors">
-            <div>
+              <div>
               <p className="text-sm font-semibold text-slate-700 uppercase tracking-wide mb-3">Personeelskosten</p>
               <p className="text-3xl font-bold text-slate-900">{formatCurrency(kpiData.personeelskosten)}</p>
               {(() => {
@@ -832,7 +832,7 @@ export default function StatistiekenPage() {
 
           {/* Aantal Facturen */}
           <div className="bg-white border border-gray-200 rounded-lg p-6 hover:border-gray-300 transition-colors">
-            <div>
+              <div>
               <p className="text-sm font-semibold text-slate-700 uppercase tracking-wide mb-3">Aantal Facturen</p>
               <p className="text-3xl font-bold text-slate-900">{kpiData.aantalFacturen}</p>
               {(() => {
@@ -854,7 +854,7 @@ export default function StatistiekenPage() {
 
           {/* Gemiddelde Omzet */}
           <div className="bg-white border border-gray-200 rounded-lg p-6 hover:border-gray-300 transition-colors">
-            <div>
+              <div>
               <p className="text-sm font-semibold text-slate-700 uppercase tracking-wide mb-3">Gemiddelde Omzet</p>
               <p className="text-3xl font-bold text-slate-900">{formatCurrency(kpiData.gemiddeldeOmzet)}</p>
               {(() => {
@@ -900,28 +900,28 @@ export default function StatistiekenPage() {
                     <div>
                       <h4 className="font-medium text-gray-900">{data.naam}</h4>
                       <span className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">
-                        {data.totaalUren.toFixed(1)} uur
-                      </span>
-                    </div>
+                      {data.totaalUren.toFixed(1)} uur
+                    </span>
+                  </div>
                   </div>
                   
                   <div className="space-y-3">
                     <div className="bg-gray-50 rounded-lg p-3">
-                      <div className="flex justify-between items-center">
+                    <div className="flex justify-between items-center">
                         <span className="text-sm text-gray-600">Winst per uur</span>
                         <span className="text-lg font-semibold text-gray-900">
-                          {formatCurrency(data.winstPerUur)}
-                        </span>
-                      </div>
+                        {formatCurrency(data.winstPerUur)}
+                      </span>
+                    </div>
                     </div>
                     
                     <div className="bg-gray-50 rounded-lg p-3">
-                      <div className="flex justify-between items-center">
+                    <div className="flex justify-between items-center">
                         <span className="text-sm text-gray-600">Totale winst</span>
                         <span className="text-base font-medium text-gray-900">
-                          {formatCurrency(data.totaalWinst)}
-                        </span>
-                      </div>
+                        {formatCurrency(data.totaalWinst)}
+                      </span>
+                    </div>
                     </div>
                     
                     <div className="pt-3 border-t border-gray-200">
@@ -1093,7 +1093,7 @@ export default function StatistiekenPage() {
                       <svg className="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
                       </svg>
-                    </div>
+      </div>
                     <div>
                       <h2 className="text-2xl font-bold text-gray-900">Netto Winst Berekening</h2>
                       <p className="text-sm text-gray-600 mt-1">Periode: {winstDetails.periode}</p>

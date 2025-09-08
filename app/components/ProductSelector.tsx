@@ -28,13 +28,15 @@ interface ProductSelectorProps {
   selectedProductIds?: string[]
   className?: string
   showTitle?: boolean
+  adminUserId?: string  // Voor monteurs: gebruik admin's user_id voor producten
 }
 
 export default function ProductSelector({ 
   onProductSelect, 
   selectedProductIds = [], 
   className = '',
-  showTitle = true 
+  showTitle = true,
+  adminUserId
 }: ProductSelectorProps) {
   const [products, setProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<Category[]>([])
@@ -45,33 +47,36 @@ export default function ProductSelector({
 
   useEffect(() => {
     fetchData()
-  }, [])
+  }, [adminUserId])
 
   const fetchData = async () => {
     try {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
 
+      // Gebruik adminUserId als beschikbaar (voor monteurs), anders huidige user
+      const targetUserId = adminUserId || user.id
+
       // Haal producten op
-      const { data: productsData } = await supabase
+      const { data: productsData, error: productsError } = await supabase
         .from('producten')
         .select(`
           *,
           categorie:categorien(*)
         `)
-        .eq('user_id', user.id)
+        .eq('user_id', targetUserId)
         .eq('actief', true)
         .order('naam')
-
+      
       if (productsData) {
         setProducts(productsData)
       }
 
       // Haal categorieën op
-      const { data: categoriesData } = await supabase
+      const { data: categoriesData, error: categoriesError } = await supabase
         .from('categorien')
         .select('*')
-        .eq('user_id', user.id)
+        .eq('user_id', targetUserId)
         .eq('actief', true)
         .order('naam')
 

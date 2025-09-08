@@ -204,7 +204,7 @@ export default function CategorieenPage() {
                 actief: true
               })
             }}
-            className="inline-flex items-center px-5 py-2.5 text-sm font-medium rounded-lg text-white bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 shadow-md hover:shadow-lg transition-all duration-200"
+            className="inline-flex items-center px-5 py-2.5 text-sm font-medium rounded-lg text-white bg-gray-900 hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-500 transition-colors"
           >
             <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -230,7 +230,7 @@ export default function CategorieenPage() {
                 id="search"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
                 placeholder="Zoek op categorienaam of beschrijving..."
               />
             </div>
@@ -247,20 +247,21 @@ export default function CategorieenPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Categorienaam*
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Categorienaam *
                 </label>
                 <input
                   type="text"
                   required
                   value={formData.naam}
                   onChange={(e) => setFormData({ ...formData, naam: e.target.value })}
-                  className="block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  placeholder="bijv. Onderdelen"
                 />
               </div>
               
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
                   Kleur
                 </label>
                 <div className="flex space-x-2">
@@ -281,14 +282,15 @@ export default function CategorieenPage() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
                 Beschrijving
               </label>
               <textarea
                 value={formData.beschrijving}
                 onChange={(e) => setFormData({ ...formData, beschrijving: e.target.value })}
                 rows={3}
-                className="block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
+                placeholder="Optionele beschrijving van de categorie..."
               />
             </div>
 
@@ -298,7 +300,7 @@ export default function CategorieenPage() {
                 id="actief"
                 checked={formData.actief}
                 onChange={(e) => setFormData({ ...formData, actief: e.target.checked })}
-                className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                className="h-4 w-4 text-gray-900 focus:ring-gray-500 border-gray-300 rounded"
               />
               <label htmlFor="actief" className="ml-2 block text-sm text-gray-900">
                 Categorie is actief
@@ -312,14 +314,14 @@ export default function CategorieenPage() {
                   setShowForm(false)
                   setEditingCategorie(null)
                 }}
-                className="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-lg text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                className="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-lg text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-500 transition-colors"
               >
                 Annuleren
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
+                className="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg text-white bg-gray-900 hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-500 disabled:opacity-50 transition-colors"
               >
                 {saving ? 'Opslaan...' : editingCategorie ? 'Bijwerken' : 'Toevoegen'}
               </button>
@@ -340,7 +342,7 @@ export default function CategorieenPage() {
                 <p className="text-gray-500 mb-2">Geen categorieën gevonden voor "{searchTerm}"</p>
                 <button
                   onClick={() => setSearchTerm('')}
-                  className="text-blue-600 hover:text-blue-800 text-sm"
+                  className="text-gray-700 hover:text-gray-900 text-sm"
                 >
                   Zoekterm wissen
                 </button>
@@ -362,7 +364,7 @@ export default function CategorieenPage() {
                       actief: true
                     })
                   }}
-                  className="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg text-white bg-blue-600 hover:bg-blue-700"
+                  className="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg text-white bg-gray-900 hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-500 transition-colors"
                 >
                   <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -446,7 +448,7 @@ export default function CategorieenPage() {
                         e.stopPropagation()
                         handleEdit(categorie)
                       }}
-                      className="text-blue-600 hover:text-blue-900 mr-3"
+                      className="text-gray-700 hover:text-gray-900 mr-3"
                     >
                       Bewerken
                     </button>

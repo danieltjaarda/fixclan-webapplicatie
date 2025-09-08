@@ -6,6 +6,10 @@ import { Factuur } from '@/lib/types/database'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import Confetti from 'react-confetti'
+import { pdf } from '@react-pdf/renderer'
+import FactuurDocument from '../factuur/FactuurPDF'
+import { InvoicePDFService } from '@/lib/utils/invoicePDFService'
+import JSZip from 'jszip'
 
 export default function FacturenPage() {
   const [facturen, setFacturen] = useState<any[]>([])
@@ -30,8 +34,12 @@ export default function FacturenPage() {
     endDate: ''
   })
   const [filteredFacturen, setFilteredFacturen] = useState<any[]>([])
+  const [periodFilter, setPeriodFilter] = useState('custom') // 'week', 'month', 'quarter', 'year', 'custom'
+  const [isDownloading, setIsDownloading] = useState(false)
+  const [downloadProgress, setDownloadProgress] = useState({ current: 0, total: 0 })
   const supabase = createClient()
   const router = useRouter()
+  const pdfService = new InvoicePDFService()
 
   // Hook voor window dimensies (nodig voor confetti)
   useEffect(() => {
@@ -47,6 +55,37 @@ export default function FacturenPage() {
 
     return () => window.removeEventListener('resize', updateWindowDimensions)
   }, [])
+
+  // Periode filter functie
+  const setPeriodDates = (period: string) => {
+    const today = new Date()
+    let startDate = ''
+    let endDate = today.toISOString().split('T')[0]
+
+    switch (period) {
+      case 'week':
+        const weekStart = new Date(today)
+        weekStart.setDate(today.getDate() - today.getDay()) // Start van de week (zondag)
+        startDate = weekStart.toISOString().split('T')[0]
+        break
+      case 'month':
+        startDate = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0]
+        break
+      case 'quarter':
+        const quarterStartMonth = Math.floor(today.getMonth() / 3) * 3
+        startDate = new Date(today.getFullYear(), quarterStartMonth, 1).toISOString().split('T')[0]
+        break
+      case 'year':
+        startDate = new Date(today.getFullYear(), 0, 1).toISOString().split('T')[0]
+        break
+      case 'custom':
+        return // Behoud huidige datum filter
+    }
+
+    if (period !== 'custom') {
+      setDateFilter({ startDate, endDate })
+    }
+  }
 
   useEffect(() => {
     fetchFacturen()
@@ -121,6 +160,8 @@ export default function FacturenPage() {
     document.addEventListener('click', handleClick)
     return () => document.removeEventListener('click', handleClick)
   }, [])
+
+
 
   const fetchFacturen = async () => {
     try {
@@ -405,6 +446,533 @@ export default function FacturenPage() {
     }
   }
 
+
+
+  // Haal complete factuur data op voor PDF generatie
+  const fetchFactuurDetailsForPDF = async (factuurId: string) => {
+    try {
+      console.log('Fetching factuur details for:', factuurId)
+      
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) throw new Error('Niet ingelogd')
+
+      console.log('User authenticated:', user.id)
+
+      // Haal factuur details op (zonder user_id filter eerst)
+      const { data: factuurData, error: factuurError } = await supabase
+        .from('facturen')
+        .select('*')
+        .eq('id', factuurId)
+        .single()
+
+      if (factuurError) {
+        console.error('Factuur fetch error:', factuurError)
+        throw factuurError
+      }
+
+      // Haal klant data apart op
+      let klantData = null
+      if (factuurData.klant_id) {
+        const { data: klant, error: klantError } = await supabase
+          .from('klanten')
+          .select('*')
+          .eq('id', factuurData.klant_id)
+          .single()
+        
+        if (klantError) {
+          console.warn('Error fetching klant:', klantError)
+        } else {
+          klantData = klant
+        }
+      }
+
+      // Haal reparatie data apart op
+      let reparatieData = null
+      if (factuurData.reparatie_id) {
+        const { data: reparatie, error: reparatieError } = await supabase
+          .from('fietsen')
+          .select('*')
+          .eq('id', factuurData.reparatie_id)
+          .single()
+        
+        if (reparatieError) {
+          console.warn('Error fetching reparatie:', reparatieError)
+        } else {
+          reparatieData = reparatie
+        }
+      }
+
+      console.log('Factuur data:', {
+        factuurnummer: factuurData?.factuurnummer,
+        hasKlant: !!klantData,
+        hasReparatie: !!reparatieData,
+        reparatieId: factuurData?.reparatie_id,
+        klantId: factuurData?.klant_id
+      })
+
+      // Haal reparatie producten op via reparatie_id (simpel & robuust)
+      let productenData: any[] = []
+      if (factuurData.reparatie_id) {
+        console.log('Fetching producten for reparatie_id:', factuurData.reparatie_id)
+        
+        try {
+          const { data: productenResult, error: productenError } = await supabase
+            .from('reparatie_producten')
+            .select('id, reparatie_id, product_id, aantal, prijs_per_stuk, omschrijving')
+            .eq('reparatie_id', factuurData.reparatie_id)
+
+          if (productenError) {
+            console.warn('Error fetching reparatie producten:', productenError)
+            productenData = [] // Fallback naar lege array
+          } else {
+          // Voor elk product, haal ook product details op
+          const productenWithDetails = []
+          for (const item of productenResult || []) {
+            let productDetails = null
+            if (item.product_id) {
+              const { data: product } = await supabase
+                .from('producten')
+                .select('naam, beschrijving, prijs')
+                .eq('id', item.product_id)
+                .single()
+              productDetails = product
+            }
+            
+            productenWithDetails.push({
+              ...item,
+              product: productDetails
+            })
+          }
+          
+          productenData = productenWithDetails
+          console.log('Producten fetched:', productenData.length, 'items')
+          }
+        } catch (err) {
+          console.error('Unexpected error fetching producten:', err)
+          productenData = []
+        }
+      } else {
+        console.log('No reparatie_id found, skipping producten fetch')
+      }
+
+      // Haal bedrijfsgegevens op
+      const { data: bedrijfsData, error: bedrijfsError } = await supabase
+        .from('bedrijfsgegevens')
+        .select('*')
+        .eq('user_id', user.id)
+        .single()
+
+      if (bedrijfsError) {
+        console.warn('Error fetching bedrijfsgegevens:', bedrijfsError)
+        // Probeer alsnog door te gaan met dummy bedrijfsgegevens
+      }
+
+      // Combineer alle data
+      const completeFactuurData = {
+        ...factuurData,
+        klant: klantData,
+        reparatie: reparatieData
+      }
+
+      return {
+        factuur: completeFactuurData,
+        producten: productenData || [],
+        bedrijfsgegevens: bedrijfsData ? {
+          naam: bedrijfsData.bedrijfsnaam || 'Bedrijfsnaam',
+          adres: bedrijfsData.adres || 'Adres onbekend',
+          postcode: bedrijfsData.postcode || '0000 AA',
+          plaats: bedrijfsData.woonplaats || 'Plaats onbekend',
+          telefoon: bedrijfsData.telefoon_factuur || '',
+          email: bedrijfsData.email_factuur || '',
+          kvk: bedrijfsData.kvk_nummer || '',
+          btw: bedrijfsData.btw_nummer || '',
+          iban: bedrijfsData.iban || ''
+        } : {
+          naam: 'Bedrijfsnaam',
+          adres: 'Adres onbekend',
+          postcode: '0000 AA',
+          plaats: 'Plaats onbekend',
+          telefoon: '',
+          email: '',
+          kvk: '',
+          btw: '',
+          iban: ''
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching factuur details:', error)
+      return null
+    }
+  }
+
+  // Genereer PDF via Supabase Edge Function (nieuwe methode)
+  const generateFactuurPDFViaEdgeFunction = async (factuurId: string) => {
+    try {
+      console.log('🚀 Trying Supabase Edge Function for factuur:', factuurId)
+      
+      const result = await pdfService.generatePDF({
+        invoiceId: factuurId,
+        returnBase64: true
+      })
+      
+      if (result.success && result.pdf_base64) {
+        console.log('✅ Edge function PDF generated successfully')
+        
+        // Convert base64 to blob
+        const binaryString = atob(result.pdf_base64)
+        const bytes = new Uint8Array(binaryString.length)
+        for (let i = 0; i < binaryString.length; i++) {
+          bytes[i] = binaryString.charCodeAt(i)
+        }
+        const blob = new Blob([bytes], { type: 'application/pdf' })
+        
+        return {
+          filename: result.filename || `factuur-${factuurId}.pdf`,
+          blob: blob,
+          method: 'edge-function'
+        }
+      } else {
+        console.log('❌ Edge function failed:', result.error)
+        return null
+      }
+    } catch (error) {
+      console.error('❌ Edge function error:', error)
+      return null
+    }
+  }
+
+  // Genereer PDF voor een factuur (fallback methode)
+  const generateFactuurPDF = async (factuurDetails: any) => {
+    try {
+      const { factuur, producten, bedrijfsgegevens } = factuurDetails
+      
+      console.log('Generating PDF for:', {
+        factuurnummer: factuur?.factuurnummer,
+        productenCount: producten?.length,
+        hasBedrijfsgegevens: !!bedrijfsgegevens,
+        hasKlant: !!factuur?.klant,
+        hasReparatie: !!factuur?.reparatie
+      })
+      
+      // Valideer vereiste data
+      if (!factuur?.factuurnummer) {
+        throw new Error('Factuurnummer ontbreekt')
+      }
+      
+      if (!factuur?.klant) {
+        console.warn('Klantgegevens ontbreken, proberen alsnog door te gaan')
+        // Gebruik dummy klant data
+        factuur.klant = {
+          voornaam: 'Onbekend',
+          achternaam: 'Klant',
+          email: '',
+          telefoon: '',
+          adres: '',
+          postcode: '',
+          plaats: ''
+        }
+      }
+
+      // Bedrijfsgegevens kunnen fallback gebruiken, niet blokkeren
+      
+      // Zorg voor reparatie fallback
+      if (!factuur?.reparatie) {
+        console.warn('Reparatie gegevens ontbreken, gebruik dummy data')
+        factuur.reparatie = {
+          klantnaam: factuur?.klant ? `${factuur.klant.voornaam} ${factuur.klant.achternaam}` : 'Onbekende klant',
+          merk: 'Onbekend merk',
+          type: '',
+          kleur: '',
+          klacht: '',
+          status: 'onbekend'
+        }
+      }
+
+      // Bereken totalen - gebruik factuur totalen als beschikbaar
+      let subtotaal = factuur.subtotaal || 0
+      let btwBedrag = factuur.btw_bedrag || 0
+      let totaal = factuur.totaal || 0
+
+      // Als factuur totalen niet beschikbaar zijn, bereken ze
+      if (subtotaal === 0 && producten?.length > 0) {
+        subtotaal = producten.reduce((sum: number, item: any) => {
+          const prijs = item.prijs_per_stuk || item.prijs || item.product?.prijs || 0
+          const aantal = item.aantal || 1
+          return sum + (prijs * aantal)
+        }, 0)
+        
+        btwBedrag = subtotaal * 0.21
+        totaal = subtotaal + btwBedrag
+      }
+
+      // Format producten data voor PDF
+      const formattedProducten = (producten || []).map((item: any) => ({
+        reparatie_producten: {
+          id: item.id,
+          reparatie_id: item.reparatie_id,
+          product_id: item.product_id,
+          aantal: item.aantal || 1,
+          prijs_per_stuk: item.prijs_per_stuk || item.prijs || item.product?.prijs || 0,
+          created_at: item.created_at,
+          prijs: item.prijs_per_stuk || item.prijs || item.product?.prijs || 0,
+          omschrijving: item.omschrijving || item.product?.naam || 'Product'
+        },
+        product: {
+          naam: item.product?.naam || item.omschrijving || 'Product',
+          beschrijving: item.product?.beschrijving || ''
+        }
+      }))
+
+      console.log('PDF data prepared:', {
+        subtotaal,
+        btwBedrag,
+        totaal,
+        formattedProductenCount: formattedProducten.length
+      })
+
+      // Zorg voor bedrijfsgegevens fallback
+      const safeBedrijfsgegevens = bedrijfsgegevens || {
+        naam: 'Bedrijfsnaam',
+        adres: 'Adres onbekend',
+        postcode: '0000 AA',
+        plaats: 'Plaats onbekend',
+        telefoon: '',
+        email: '',
+        kvk: '',
+        btw: '',
+        iban: ''
+      }
+
+      console.log('PDF generation with:', {
+        factuurnummer: factuur.factuurnummer,
+        hasKlant: !!factuur.klant,
+        hasReparatie: !!factuur.reparatie,
+        hasBedrijf: !!safeBedrijfsgegevens,
+        productenCount: formattedProducten.length,
+        totaal: totaal
+      })
+
+      // Genereer PDF blob
+      const pdfBlob = await pdf(
+        <FactuurDocument
+          factuurnummer={factuur.factuurnummer}
+          datum={factuur.datum}
+          vervaldatum={factuur.vervaldatum || factuur.datum}
+          bedrijfsgegevens={safeBedrijfsgegevens}
+          klant={factuur.klant}
+          reparatie={factuur.reparatie}
+          producten={formattedProducten}
+          subtotaal={subtotaal}
+          btwBedrag={btwBedrag}
+          totaal={totaal}
+          logoBase64={null}
+        />
+      ).toBlob()
+
+      console.log('PDF blob generated, size:', pdfBlob.size)
+
+      return {
+        filename: `factuur-${factuur.factuurnummer}.pdf`,
+        blob: pdfBlob
+      }
+    } catch (error) {
+      console.error('Error in generateFactuurPDF:', error)
+      throw error
+    }
+  }
+
+  // Download geselecteerde facturen als ZIP
+  const handleDownloadSelected = async () => {
+    if (selectedFacturen.length === 0) {
+      alert('Selecteer eerst facturen om te downloaden')
+      return
+    }
+
+    setIsDownloading(true)
+    setDownloadProgress({ current: 0, total: selectedFacturen.length })
+    
+    try {
+      const zip = new JSZip()
+      const today = new Date().toISOString().split('T')[0]
+      let successCount = 0
+
+      console.log('Starting ZIP generation for', selectedFacturen.length, 'facturen')
+
+      // Genereer PDFs voor alle geselecteerde facturen
+      for (let i = 0; i < selectedFacturen.length; i++) {
+        const factuurId = selectedFacturen[i]
+        setDownloadProgress({ current: i + 1, total: selectedFacturen.length })
+        
+        console.log(`Processing factuur ${i + 1}/${selectedFacturen.length}:`, factuurId)
+        
+        try {
+          // First try the edge function
+          let pdfResult = await generateFactuurPDFViaEdgeFunction(factuurId)
+          
+          // If edge function fails, fallback to old method
+          if (!pdfResult) {
+            console.log('🔄 Falling back to client-side PDF generation')
+            const factuurDetails = await fetchFactuurDetailsForPDF(factuurId)
+            
+            if (factuurDetails) {
+              console.log('Factuur details fetched:', factuurDetails.factuur?.factuurnummer)
+              const result = await generateFactuurPDF(factuurDetails)
+              pdfResult = { ...result, method: 'client-side' }
+            }
+          }
+          
+          if (pdfResult && pdfResult.blob.size > 0) {
+            console.log(`PDF generated via ${pdfResult.method}:`, pdfResult.filename, 'Size:', pdfResult.blob.size, 'bytes')
+            zip.file(pdfResult.filename, pdfResult.blob)
+            successCount++
+          } else {
+            console.error('Failed to generate PDF for:', factuurId)
+          }
+        } catch (itemError) {
+          console.error('Error processing factuur:', factuurId, itemError)
+        }
+      }
+
+      console.log(`Successfully processed ${successCount} out of ${selectedFacturen.length} facturen`)
+
+      if (successCount === 0) {
+        alert('Geen facturen konden worden verwerkt. Controleer de console voor details.')
+        return
+      }
+
+      // Genereer ZIP en download
+      console.log('Generating ZIP file...')
+      const zipBlob = await zip.generateAsync({ 
+        type: 'blob',
+        compression: 'DEFLATE',
+        compressionOptions: { level: 6 }
+      })
+      
+      console.log('ZIP generated. Size:', zipBlob.size, 'bytes')
+
+      if (zipBlob.size === 0) {
+        alert('ZIP bestand is leeg. Controleer de console voor details.')
+        return
+      }
+
+      const url = URL.createObjectURL(zipBlob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `facturen-geselecteerd-${today}.zip`
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      URL.revokeObjectURL(url)
+
+      console.log('ZIP download triggered successfully')
+
+    } catch (error) {
+      console.error('Error downloading facturen:', error)
+      alert(`Er ging iets mis bij het downloaden van de facturen: ${error instanceof Error ? error.message : error}`)
+    } finally {
+      setIsDownloading(false)
+      setDownloadProgress({ current: 0, total: 0 })
+    }
+  }
+
+  // Download alle gefilterde facturen als ZIP
+  const handleDownloadPeriod = async () => {
+    if (filteredFacturen.length === 0) {
+      alert('Geen facturen gevonden voor de geselecteerde periode')
+      return
+    }
+
+    setIsDownloading(true)
+    setDownloadProgress({ current: 0, total: filteredFacturen.length })
+    
+    try {
+      const zip = new JSZip()
+      const today = new Date().toISOString().split('T')[0]
+      let successCount = 0
+      
+      // Bepaal bestandsnaam op basis van filter
+      let zipName = `facturen-${today}.zip`
+      if (periodFilter !== 'custom') {
+        zipName = `facturen-${periodFilter}-${today}.zip`
+      } else if (dateFilter.startDate || dateFilter.endDate) {
+        const from = dateFilter.startDate || 'begin'
+        const to = dateFilter.endDate || 'eind'
+        zipName = `facturen-${from}-tot-${to}.zip`
+      }
+
+      console.log('Starting period ZIP generation for', filteredFacturen.length, 'facturen')
+
+      // Genereer PDFs voor alle gefilterde facturen
+      for (let i = 0; i < filteredFacturen.length; i++) {
+        const factuur = filteredFacturen[i]
+        setDownloadProgress({ current: i + 1, total: filteredFacturen.length })
+        
+        console.log(`Processing period factuur ${i + 1}/${filteredFacturen.length}:`, factuur.id)
+        
+        try {
+          // First try the edge function
+          let pdfResult = await generateFactuurPDFViaEdgeFunction(factuur.id)
+          
+          // If edge function fails, fallback to old method
+          if (!pdfResult) {
+            console.log('🔄 Falling back to client-side PDF generation for period download')
+            const factuurDetails = await fetchFactuurDetailsForPDF(factuur.id)
+            
+            if (factuurDetails) {
+              const result = await generateFactuurPDF(factuurDetails)
+              pdfResult = { ...result, method: 'client-side' }
+            }
+          }
+          
+          if (pdfResult && pdfResult.blob.size > 0) {
+            console.log(`Period PDF generated via ${pdfResult.method}:`, pdfResult.filename)
+            zip.file(pdfResult.filename, pdfResult.blob)
+            successCount++
+          }
+        } catch (itemError) {
+          console.error('Error processing period factuur:', factuur.id, itemError)
+        }
+      }
+
+      console.log(`Successfully processed ${successCount} out of ${filteredFacturen.length} period facturen`)
+
+      if (successCount === 0) {
+        alert('Geen facturen konden worden verwerkt. Controleer de console voor details.')
+        return
+      }
+
+      // Genereer ZIP en download
+      const zipBlob = await zip.generateAsync({ 
+        type: 'blob',
+        compression: 'DEFLATE',
+        compressionOptions: { level: 6 }
+      })
+      
+      console.log('Period ZIP generated. Size:', zipBlob.size, 'bytes')
+
+      if (zipBlob.size === 0) {
+        alert('ZIP bestand is leeg. Controleer de console voor details.')
+        return
+      }
+
+      const url = URL.createObjectURL(zipBlob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = zipName
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      URL.revokeObjectURL(url)
+
+    } catch (error) {
+      console.error('Error downloading period facturen:', error)
+      alert(`Er ging iets mis bij het downloaden van de facturen: ${error instanceof Error ? error.message : error}`)
+    } finally {
+      setIsDownloading(false)
+      setDownloadProgress({ current: 0, total: 0 })
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -444,7 +1012,7 @@ export default function FacturenPage() {
 
       {/* Zoek en filter sectie */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-6">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           {/* Zoekbalk */}
           <div className="md:col-span-1">
             <label htmlFor="search" className="block text-sm font-medium text-gray-700 mb-2">
@@ -461,10 +1029,32 @@ export default function FacturenPage() {
                 id="search"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
                 placeholder="Zoek op factuurnummer, klant, merk..."
               />
             </div>
+          </div>
+
+          {/* Periode selectie */}
+          <div>
+            <label htmlFor="period" className="block text-sm font-medium text-gray-700 mb-2">
+              Periode
+            </label>
+            <select
+              id="period"
+              value={periodFilter}
+              onChange={(e) => {
+                setPeriodFilter(e.target.value)
+                setPeriodDates(e.target.value)
+              }}
+              className="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+            >
+              <option value="custom">Aangepast</option>
+              <option value="week">Deze week</option>
+              <option value="month">Deze maand</option>
+              <option value="quarter">Dit kwartaal</option>
+              <option value="year">Dit jaar</option>
+            </select>
           </div>
 
           {/* Datum van filter */}
@@ -476,8 +1066,11 @@ export default function FacturenPage() {
               type="date"
               id="startDate"
               value={dateFilter.startDate}
-              onChange={(e) => setDateFilter(prev => ({ ...prev, startDate: e.target.value }))}
-              className="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              onChange={(e) => {
+                setDateFilter(prev => ({ ...prev, startDate: e.target.value }))
+                setPeriodFilter('custom')
+              }}
+              className="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
             />
           </div>
 
@@ -490,32 +1083,79 @@ export default function FacturenPage() {
               type="date"
               id="endDate"
               value={dateFilter.endDate}
-              onChange={(e) => setDateFilter(prev => ({ ...prev, endDate: e.target.value }))}
-              className="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              onChange={(e) => {
+                setDateFilter(prev => ({ ...prev, endDate: e.target.value }))
+                setPeriodFilter('custom')
+              }}
+              className="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
             />
           </div>
         </div>
 
-        {/* Filter reset knop */}
-        {(searchTerm || dateFilter.startDate || dateFilter.endDate) && (
-          <div className="mt-4 pt-4 border-t border-gray-200">
-            <button
-              onClick={() => {
-                setSearchTerm('')
-                setDateFilter({ startDate: '', endDate: '' })
-              }}
-              className="inline-flex items-center px-3 py-2 text-sm font-medium text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
-            >
-              <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-              Filters wissen
-            </button>
-            <span className="ml-3 text-sm text-gray-500">
-              {filteredFacturen.length} van {facturen.length} facturen
-            </span>
+        {/* Actions sectie */}
+        <div className="mt-4 pt-4 border-t border-gray-200">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            {/* Links: Filter reset en info */}
+            <div className="flex items-center space-x-4">
+              {(searchTerm || dateFilter.startDate || dateFilter.endDate) && (
+                <button
+                  onClick={() => {
+                    setSearchTerm('')
+                    setDateFilter({ startDate: '', endDate: '' })
+                    setPeriodFilter('custom')
+                  }}
+                  className="inline-flex items-center px-3 py-2 text-sm font-medium text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
+                >
+                  <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                  Filters wissen
+                </button>
+              )}
+              <span className="text-sm text-gray-500">
+                {filteredFacturen.length} van {facturen.length} facturen
+                {selectedFacturen.length > 0 && ` • ${selectedFacturen.length} geselecteerd`}
+              </span>
+            </div>
+
+            {/* Rechts: Download buttons */}
+            <div className="flex items-center space-x-3">
+              {/* Download geselecteerde facturen */}
+              {selectedFacturen.length > 0 && (
+                <button
+                  onClick={handleDownloadSelected}
+                  disabled={isDownloading}
+                  className="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-all duration-200 border border-gray-300 hover:border-gray-400 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                  </svg>
+                  {isDownloading 
+                    ? `ZIP Maken... (${downloadProgress.current}/${downloadProgress.total})` 
+                    : `${selectedFacturen.length} als ZIP`
+                  }
+                </button>
+              )}
+
+              {/* Download periode */}
+              {filteredFacturen.length > 0 && (
+                <button
+                  onClick={handleDownloadPeriod}
+                  disabled={isDownloading}
+                  className="inline-flex items-center px-4 py-2 text-sm font-medium text-orange-600 hover:text-orange-700 hover:bg-orange-50 rounded-lg transition-all duration-200 border border-orange-300 hover:border-orange-400 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10" />
+                  </svg>
+                  {isDownloading 
+                    ? `ZIP Maken... (${downloadProgress.current}/${downloadProgress.total})` 
+                    : `Alle ${filteredFacturen.length} als ZIP`
+                  }
+                </button>
+              )}
+            </div>
           </div>
-        )}
+        </div>
       </div>
 
       {/* Statistieken kaarten - Moderne stijl */}
@@ -715,7 +1355,7 @@ export default function FacturenPage() {
                     type="checkbox"
                     checked={selectAll && filteredFacturen.length > 0}
                     onChange={handleSelectAll}
-                    className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                    className="h-4 w-4 text-orange-600 focus:ring-orange-500 border-gray-300 rounded"
                   />
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -732,6 +1372,9 @@ export default function FacturenPage() {
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Status
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Laatst verstuurd
                 </th>
                 <th className="relative px-6 py-3">
                   <span className="sr-only">Acties</span>
@@ -753,7 +1396,7 @@ export default function FacturenPage() {
                         e.stopPropagation()
                         handleSelectFactuur(factuur.id)
                       }}
-                      className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                      className="h-4 w-4 text-orange-600 focus:ring-orange-500 border-gray-300 rounded"
                     />
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
@@ -785,6 +1428,25 @@ export default function FacturenPage() {
                     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(factuur.status)}`}>
                       {getStatusLabel(factuur.status)}
                     </span>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    {factuur.verstuurd_op ? (
+                      <div className="text-sm text-gray-900">
+                        {new Date(factuur.verstuurd_op).toLocaleDateString('nl-NL', {
+                          day: '2-digit',
+                          month: '2-digit', 
+                          year: 'numeric'
+                        })}
+                        <div className="text-xs text-gray-500">
+                          {new Date(factuur.verstuurd_op).toLocaleTimeString('nl-NL', {
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })}
+                        </div>
+                      </div>
+                    ) : (
+                      <span className="text-sm text-gray-400 italic">Niet verstuurd</span>
+                    )}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                     <div className="flex items-center justify-end space-x-2">

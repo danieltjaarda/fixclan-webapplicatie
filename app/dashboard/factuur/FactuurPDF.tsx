@@ -127,6 +127,8 @@ interface FactuurPDFProps {
   }>
   subtotaal: number
   btwBedrag: number
+  btwPercentage?: number
+  btwPerGroep?: Array<{ percentage: number; bedrag: number }>
   totaal: number
   logoBase64?: string | null
 }
@@ -137,16 +139,16 @@ const FactuurDocument = ({
   datum, 
   vervaldatum, 
   bedrijfsgegevens, 
-  klant, 
+  klant,
   reparatie,
   producten, 
   subtotaal, 
   btwBedrag, 
+  btwPercentage = 21,
+  btwPerGroep,
   totaal,
   logoBase64 
 }: FactuurPDFProps) => {
-  console.log('FactuurDocument - Logo Base64 received:', logoBase64?.substring(0, 50))
-  console.log('FactuurDocument - Logo Base64 length:', logoBase64?.length || 0)
   
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('nl-NL', {
@@ -239,10 +241,10 @@ const FactuurDocument = ({
           </View>
           <View style={styles.column}>
             <Text style={styles.text}>
-              <Text style={styles.bold}>Reparatienummer:</Text> {reparatie.id.slice(0, 8)}
+              <Text style={styles.bold}>Reparatienummer:</Text> {reparatie.id?.slice(0, 8) || 'N/A'}
             </Text>
             <Text style={styles.text}>
-              <Text style={styles.bold}>Fiets:</Text> {reparatie.merk}
+              <Text style={styles.bold}>Fiets:</Text> {reparatie.merk || 'Onbekend'}
             </Text>
           </View>
         </View>
@@ -295,10 +297,22 @@ const FactuurDocument = ({
             <Text style={styles.totalLabel}>Subtotaal:</Text>
             <Text style={styles.totalAmount}>{formatCurrency(subtotaal)}</Text>
           </View>
-          <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>BTW (21%):</Text>
-            <Text style={styles.totalAmount}>{formatCurrency(btwBedrag)}</Text>
-          </View>
+          
+          {/* BTW per groep (meerdere tarieven mogelijk) */}
+          {btwPerGroep && Array.isArray(btwPerGroep) && btwPerGroep.length > 0 ? (
+            btwPerGroep.map((groep, index) => (
+              <View key={index} style={styles.totalRow}>
+                <Text style={styles.totalLabel}>BTW ({groep?.percentage || 21}%):</Text>
+                <Text style={styles.totalAmount}>{formatCurrency(groep?.bedrag || 0)}</Text>
+              </View>
+            ))
+          ) : (
+            <View style={styles.totalRow}>
+              <Text style={styles.totalLabel}>BTW ({btwPercentage}%):</Text>
+              <Text style={styles.totalAmount}>{formatCurrency(btwBedrag)}</Text>
+            </View>
+          )}
+          
           <View style={[styles.totalRow, { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#000' }]}>
             <Text style={[styles.totalLabel, styles.bold]}>Totaal:</Text>
             <Text style={[styles.totalAmount, styles.bold]}>{formatCurrency(totaal)}</Text>

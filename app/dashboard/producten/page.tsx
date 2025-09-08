@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Product } from '@/lib/types/database'
 
+const supabase = createClient()
+
 export default function ProductenPage() {
   const [producten, setProducten] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
@@ -20,7 +22,6 @@ export default function ProductenPage() {
   const [selectedCategory, setSelectedCategory] = useState('alle')
   const [filteredProducten, setFilteredProducten] = useState<Product[]>([])
   const [categorien, setCategorien] = useState<any[]>([])
-  const supabase = createClient()
 
   // Form state
   const [formData, setFormData] = useState({

@@ -1,12 +1,13 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { Fiets, Klant, Bedrijfsgegevens, ReparatieProduct } from '@/lib/types/database'
 import dynamic from 'next/dynamic'
 import Confetti from 'react-confetti'
+import LoadingSpinner from '@/app/components/LoadingSpinner'
 
 // Dynamisch laden om SSR problemen te voorkomen
 const FactuurPDFButton = dynamic(
@@ -40,6 +41,7 @@ export default function NieuweFactuurPage() {
   const [showConfetti, setShowConfetti] = useState(false)
   const [windowDimensions, setWindowDimensions] = useState({ width: 0, height: 0 })
   const [confettiOrigin, setConfettiOrigin] = useState({ x: 0, y: 0 })
+  const [medewerkerBtwPercentage, setMedewerkerBtwPercentage] = useState<number>(21)
   const supabase = createClient()
 
   // Hook voor window dimensies (nodig voor confetti)
@@ -57,7 +59,7 @@ export default function NieuweFactuurPage() {
     return () => window.removeEventListener('resize', updateWindowDimensions)
   }, [])
 
-  const reparatieId = searchParams.get('reparatie')
+  const reparatieId = searchParams.get('reparatie_id')
   const shouldShowNotification = searchParams.get('show_notification')
   const klantNaam = searchParams.get('klant')
 
@@ -74,12 +76,38 @@ export default function NieuweFactuurPage() {
       setShowNotification(true)
       
       // Verwijder de parameters uit de URL om refresh issues te voorkomen
-      const newUrl = `/dashboard/factuur/nieuw?reparatie=${reparatieId}`
+      const newUrl = `/dashboard/factuur/nieuw?reparatie_id=${reparatieId}`
       window.history.replaceState({}, '', newUrl)
     }
 
     fetchData()
   }, [reparatieId])
+
+  // Haal BTW percentage van medewerker op
+  useEffect(() => {
+    const fetchMedewerkerBtw = async () => {
+      if (reparatie?.medewerker_id) {
+        try {
+          const { data: medewerkerData, error: medewerkerError } = await supabase
+            .from('medewerkers')
+            .select('btw_percentage')
+            .eq('id', reparatie.medewerker_id)
+            .single()
+          
+          if (!medewerkerError && medewerkerData?.btw_percentage) {
+            setMedewerkerBtwPercentage(medewerkerData.btw_percentage)
+          } else {
+            console.warn('Could not fetch medewerker BTW percentage, using default 21%')
+          }
+        } catch (error) {
+          console.warn('Error fetching medewerker BTW percentage:', error)
+          setMedewerkerBtwPercentage(21) // fallback to default
+        }
+      }
+    }
+    
+    fetchMedewerkerBtw()
+  }, [reparatie?.medewerker_id])
 
   useEffect(() => {
     // Auto-hide notification after 3 seconds with animation
@@ -116,11 +144,13 @@ export default function NieuweFactuurPage() {
     // Voeg arbeidskosten toe als die er zijn
     if (reparatie?.arbeidskosten) {
       sub += reparatie.arbeidskosten
-      // Arbeidskosten hebben standaard 21% BTW
-      if (!btwGroepen[21]) {
-        btwGroepen[21] = 0
+      // Gebruik BTW percentage van medewerker, standaard 21%
+      const arbeidsBtwPercentage = medewerkerBtwPercentage
+      
+      if (!btwGroepen[arbeidsBtwPercentage]) {
+        btwGroepen[arbeidsBtwPercentage] = 0
       }
-      btwGroepen[21] += reparatie.arbeidskosten * 0.21
+      btwGroepen[arbeidsBtwPercentage] += reparatie.arbeidskosten * (arbeidsBtwPercentage / 100)
     }
     
     setSubtotaal(sub)
@@ -130,12 +160,35 @@ export default function NieuweFactuurPage() {
       percentage: parseInt(percentage),
       bedrag
     }))
+    
+    // Debug logging
+    console.log('🔍 BTW DEBUG - btwGroepen object:', btwGroepen)
+    console.log('🔍 BTW DEBUG - btwGroepenArray:', btwGroepenArray)
+    console.log('🔍 BTW DEBUG - medewerkerBtwPercentage:', medewerkerBtwPercentage)
+    console.log('🔍 BTW DEBUG - producten count:', producten.length)
+    console.log('🔍 BTW DEBUG - reparatie arbeidskosten:', reparatie?.arbeidskosten)
+    
     setBtwPerGroep(btwGroepenArray)
     
     const totaalBtw = btwGroepenArray.reduce((sum, groep) => sum + groep.bedrag, 0)
     setBtwBedrag(totaalBtw)
     setTotaal(sub + totaalBtw)
-  }, [producten, reparatie])
+  }, [producten, reparatie, medewerkerBtwPercentage])
+
+  // Debug logo informatie
+  useEffect(() => {
+    if (bedrijfsgegevens && klant && reparatie && factuurnummer) {
+      console.log('🖼️ LOGO DEBUG INFO:')
+      console.log('Logo Base64 length:', logoBase64?.length || 0)
+      console.log('Logo Base64 preview (first 100 chars):', logoBase64?.substring(0, 100))
+      if (logoBase64) {
+        console.log('Logo data URL type:', logoBase64.split(',')[0])
+        console.log('✅ Logo is ready for PDF generation')
+      } else {
+        console.log('⚠️ No logo available - will use company name instead')
+      }
+    }
+  }, [logoBase64, bedrijfsgegevens, klant, reparatie, factuurnummer])
 
   const fetchData = async () => {
     try {
@@ -269,6 +322,19 @@ export default function NieuweFactuurPage() {
                 setLogoBase64(base64)
                 console.log('Logo converted to base64 successfully')
                 console.log('Base64 preview:', base64.substring(0, 100))
+                console.log('Full base64 (first 500 chars):', base64.substring(0, 500))
+                
+                // Create a visual preview in console for debugging
+                const img = new Image()
+                img.onload = () => {
+                  console.log('✅ Logo preview loaded successfully - Dimensions:', img.width + 'x' + img.height)
+                  // You can see the actual image in the browser by setting a breakpoint here
+                  // or by using: console.log('%c ', 'font-size:100px; background:url(' + base64 + ') no-repeat;')
+                }
+                img.onerror = (e) => {
+                  console.error('❌ Failed to create logo preview:', e)
+                }
+                img.src = base64
               }
             } catch (error) {
               console.error('Error converting logo to base64:', error)
@@ -542,6 +608,34 @@ export default function NieuweFactuurPage() {
 
           {/* Acties */}
           <div className="space-y-6">
+            {/* Debug Logo Preview */}
+            {logoBase64 && (
+              <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4">
+                                  <h4 className="text-sm font-medium text-yellow-800 mb-2 flex items-center">
+                    <svg className="w-4 h-4 mr-1 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    Logo Debug Preview
+                  </h4>
+                <div className="flex items-start space-x-4">
+                  <div className="flex-shrink-0">
+                    <img 
+                      src={logoBase64} 
+                      alt="Logo preview" 
+                      className="w-16 h-16 object-contain border border-gray-200 rounded"
+                      onLoad={() => console.log('✅ Logo image loaded in UI successfully')}
+                      onError={(e) => console.error('❌ Logo image failed to load in UI:', e)}
+                    />
+                  </div>
+                  <div className="flex-1 text-xs text-yellow-700">
+                    <p><strong>Type:</strong> {logoBase64.split(',')[0]}</p>
+                    <p><strong>Size:</strong> {Math.round((logoBase64.length * 3) / 4 / 1024)} KB</p>
+                    <p><strong>Status:</strong> Ready for PDF generation</p>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
               <h3 className="text-lg font-semibold text-gray-900 mb-4">Factuur acties</h3>
               
@@ -549,8 +643,6 @@ export default function NieuweFactuurPage() {
                 {/* PDF Download knop */}
                 {bedrijfsgegevens && klant && reparatie && factuurnummer && (
                   <>
-                    {console.log('Logo Base64 length:', logoBase64?.length || 0)}
-                    {console.log('Logo Base64 preview:', logoBase64?.substring(0, 50))}
                     <FactuurPDFButton
                       factuurnummer={factuurnummer}
                       datum={new Date().toISOString()}
@@ -564,6 +656,8 @@ export default function NieuweFactuurPage() {
                       }))}
                       subtotaal={subtotaal}
                       btwBedrag={btwBedrag}
+                      btwPercentage={medewerkerBtwPercentage}
+                      btwPerGroep={btwPerGroep}
                       totaal={totaal}
                       logoBase64={logoBase64}
                     >

@@ -10,6 +10,9 @@ export default function MedewerkersPage() {
   const [showForm, setShowForm] = useState(false)
   const [editingMedewerker, setEditingMedewerker] = useState<Medewerker | null>(null)
   const [saving, setSaving] = useState(false)
+  const [showInviteForm, setShowInviteForm] = useState(false)
+  const [inviting, setInviting] = useState(false)
+  const [message, setMessage] = useState<{type: 'success' | 'error', text: string} | null>(null)
   const supabase = createClient()
 
   // Form state
@@ -23,6 +26,14 @@ export default function MedewerkersPage() {
     btw_percentage: '21',
     is_standaard: false,
     actief: true
+  })
+
+  // Invite form state
+  const [inviteData, setInviteData] = useState({
+    naam: '',
+    email: '',
+    telefoon: '',
+    uurtarief: ''
   })
 
   useEffect(() => {
@@ -49,6 +60,38 @@ export default function MedewerkersPage() {
       console.error('Error:', error)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleInvite = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setInviting(true)
+    setMessage(null)
+
+    try {
+      const response = await fetch('/api/medewerkers/invite', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(inviteData)
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Er is een fout opgetreden')
+      }
+
+      setMessage({ type: 'success', text: data.message })
+      setInviteData({ naam: '', email: '', telefoon: '', uurtarief: '' })
+      setShowInviteForm(false)
+      fetchMedewerkers() // Refresh the list
+
+    } catch (error: any) {
+      setMessage({ type: 'error', text: error.message })
+    } finally {
+      setInviting(false)
     }
   }
 
@@ -214,30 +257,159 @@ export default function MedewerkersPage() {
             Beheer medewerkers, uurtarieven en salarissen
           </p>
         </div>
-        <button
-          onClick={() => {
-            setShowForm(true)
-            setEditingMedewerker(null)
-            setFormData({
-              naam: '',
-              email: '',
-              telefoon: '',
-              uurtarief: '',
-              klant_uurtarief: '',
-              salaris: '',
-              btw_percentage: '21',
-              is_standaard: false,
-              actief: true
-            })
-          }}
-          className="inline-flex items-center px-5 py-2.5 text-sm font-medium rounded-lg text-white bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 shadow-md hover:shadow-lg transition-all duration-200"
-        >
-          <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-          </svg>
-          Nieuwe Medewerker
-        </button>
+        <div className="flex space-x-3">
+          <button
+            onClick={() => setShowInviteForm(true)}
+            className="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 shadow-md hover:shadow-lg transition-all duration-200"
+          >
+            <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+            </svg>
+            Monteur Uitnodigen
+          </button>
+          <button
+            onClick={() => {
+              setShowForm(true)
+              setEditingMedewerker(null)
+              setFormData({
+                naam: '',
+                email: '',
+                telefoon: '',
+                uurtarief: '',
+                klant_uurtarief: '',
+                salaris: '',
+                btw_percentage: '21',
+                is_standaard: false,
+                actief: true
+              })
+            }}
+            className="inline-flex items-center px-5 py-2.5 text-sm font-medium rounded-lg text-white bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 shadow-md hover:shadow-lg transition-all duration-200"
+          >
+            <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+            </svg>
+            Nieuwe Medewerker
+          </button>
+        </div>
       </div>
+
+      {/* Messages */}
+      {message && (
+        <div className={`mb-6 rounded-xl border p-4 ${
+          message.type === 'success' 
+            ? 'bg-green-50 border-green-200 text-green-800' 
+            : 'bg-red-50 border-red-200 text-red-800'
+        }`}>
+          <div className="flex items-center">
+            <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              {message.type === 'success' ? (
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              ) : (
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              )}
+            </svg>
+            {message.text}
+          </div>
+        </div>
+      )}
+
+      {/* Invite form */}
+      {showInviteForm && (
+        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-6">
+          <div className="flex items-center mb-6">
+            <div className="p-2 bg-green-100 rounded-lg mr-3">
+              <svg className="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+              </svg>
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-gray-900">Monteur Uitnodigen</h2>
+              <p className="text-sm text-gray-600">Verstuur een uitnodiging naar een nieuwe monteur</p>
+            </div>
+          </div>
+
+          <form onSubmit={handleInvite} className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Naam *
+                </label>
+                <input
+                  type="text"
+                  value={inviteData.naam}
+                  onChange={(e) => setInviteData({ ...inviteData, naam: e.target.value })}
+                  required
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+                  placeholder="Volledige naam"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Email *
+                </label>
+                <input
+                  type="email"
+                  value={inviteData.email}
+                  onChange={(e) => setInviteData({ ...inviteData, email: e.target.value })}
+                  required
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+                  placeholder="email@example.com"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Telefoon
+                </label>
+                <input
+                  type="tel"
+                  value={inviteData.telefoon}
+                  onChange={(e) => setInviteData({ ...inviteData, telefoon: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+                  placeholder="+31 6 12345678"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Uurtarief (€) *
+                </label>
+                <input
+                  type="number"
+                  value={inviteData.uurtarief}
+                  onChange={(e) => setInviteData({ ...inviteData, uurtarief: e.target.value })}
+                  required
+                  step="0.01"
+                  min="0"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+                  placeholder="25.00"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end space-x-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowInviteForm(false)
+                  setInviteData({ naam: '', email: '', telefoon: '', uurtarief: '' })
+                }}
+                className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500"
+              >
+                Annuleren
+              </button>
+              <button
+                type="submit"
+                disabled={inviting}
+                className="px-6 py-2 text-sm font-medium text-white bg-green-600 border border-transparent rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:opacity-50"
+              >
+                {inviting ? 'Uitnodiging versturen...' : 'Uitnodiging versturen'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Medewerker form */}
       {showForm && (

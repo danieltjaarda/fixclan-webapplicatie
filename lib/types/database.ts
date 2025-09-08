@@ -30,6 +30,19 @@ export interface Product {
   updated_at: string
 }
 
+export interface Onderhoud {
+  id: string
+  user_id: string
+  naam: string
+  beschrijving?: string
+  geschatte_tijd: number // in minuten
+  prijs: number
+  actief: boolean
+  volgorde: number
+  created_at: string
+  updated_at: string
+}
+
 export interface ReparatieProduct {
   id: string
   reparatie_id: string
@@ -47,17 +60,22 @@ export interface Fiets {
   type?: string
   kleur?: string
   klacht: string
-  status: FietsStatus
+  status: string
+  custom_status_id?: string
   klant_id?: string
   totaal_prijs?: number
   medewerker_id?: string
   uren_gewerkt?: number
   arbeidskosten?: number
+  scheduled_start_time?: string
+  scheduled_end_time?: string
   created_at: string
   updated_at: string
   email?: string
   telefoon?: string
   code?: string
+  bijlage_pad?: string
+  reparatie_nummer?: number
   reparatie_producten?: ReparatieProduct[]
   medewerker?: Medewerker
 }
@@ -76,6 +94,58 @@ export interface Medewerker {
   actief: boolean
   created_at: string
   updated_at: string
+  // Nieuwe velden voor uitnodiging systeem
+  auth_user_id?: string
+  role?: 'admin' | 'monteur'
+  status?: 'uitgenodigd' | 'actief' | 'inactief'
+  uitnodiging_token?: string
+  uitnodiging_expires_at?: string
+  invited_at?: string
+  activated_at?: string
+}
+
+export interface ReparatieToewijzing {
+  id: string
+  reparatie_id: string
+  medewerker_id: string
+  toegewezen_door?: string
+  toegewezen_op: string
+  geplande_datum?: string
+  geplande_tijd?: string
+  notities?: string
+  created_at: string
+  medewerker?: Medewerker
+  reparatie?: any // We'll type this later
+}
+
+export interface ReparatieStatusLog {
+  id: string
+  reparatie_id: string
+  oude_status?: string
+  nieuwe_status: string
+  oude_custom_status_id?: string
+  nieuwe_custom_status_id?: string
+  gewijzigd_door_type: 'admin' | 'monteur'
+  gewijzigd_door_user_id?: string
+  gewijzigd_door_medewerker_id?: string
+  reden?: string
+  created_at: string
+  medewerker?: Medewerker
+}
+
+export interface Dagplanning {
+  id: string
+  medewerker_id: string
+  datum: string
+  start_tijd: string
+  eind_tijd: string
+  beschrijving?: string
+  reparatie_id?: string
+  created_by?: string
+  created_at: string
+  updated_at: string
+  medewerker?: Medewerker
+  reparatie?: any // We'll type this later
 }
 
 export interface Bedrijfsgegevens {
@@ -139,6 +209,49 @@ export interface SenderSettings {
   from_name: string
   reply_to?: string
   is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface EmailTemplate {
+  id: string
+  user_id: string
+  status: string
+  title: string
+  description?: string
+  subject: string
+  content: string
+  is_html: boolean
+  active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface StatusSet {
+  id: string
+  user_id: string
+  name: string
+  description?: string
+  color: string
+  is_default: boolean
+  active: boolean
+  sort_order: number
+  created_at: string
+  updated_at: string
+}
+
+export interface CustomStatus {
+  id: string
+  user_id: string
+  status_set_id: string
+  name: string
+  label: string
+  description?: string
+  color: string
+  icon: string
+  sort_order: number
+  is_default: boolean
+  active: boolean
   created_at: string
   updated_at: string
 }

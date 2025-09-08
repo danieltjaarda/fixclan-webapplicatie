@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="140" height="40" viewBox="0 0 140 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Modern checkmark shapes based on original design -->
+  <g transform="translate(4, 6)">
+    <!-- Largest checkmark shape -->
+    <path d="M8 4 L16 12 L28 0" stroke="#FF5655" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="rotate(-10 16 8)"/>
+    <!-- Medium checkmark shape -->
+    <path d="M4 8 L10 14 L20 4" stroke="#FF5655" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.8" transform="rotate(-5 12 9)"/>
+    <!-- Small checkmark shape -->
+    <path d="M2 12 L6 16 L14 8" stroke="#FF5655" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.6" transform="rotate(0 8 12)"/>
+  </g>
+  
+  <!-- Text "fixclan" with modern typography -->
+  <text x="44" y="26" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="20" font-weight="500" fill="#3D4852" letter-spacing="-0.02em">fixclan</text>
+</svg> 
